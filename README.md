@@ -52,6 +52,8 @@ Small GPUs, hosted-ASR offload, importing an external transcript and Apple Silic
 
 ## Quickstart
 
+Want to see the slide-grounded notes on a short non-confidential recording before setting up Python, `ffmpeg`, and a local GPU? You can [run Lecture to Notes online on an uploaded recording or slide deck](https://socialistic.ai/en/skill/lecture-to-notes-a85f6a?utm_source=github&utm_medium=readme&utm_campaign=20261209-audio-transcription&utm_content=hyperlink) (for confidential/PHI recordings or full multi-hour courses, run the local pipeline below).
+
 ```bash
 git clone https://github.com/drpwchen/lecture-to-notes
 cd lecture-to-notes
