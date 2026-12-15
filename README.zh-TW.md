@@ -73,6 +73,8 @@ LLM 只在最後一步負責寫，而且只能根據前面產生的證據寫。
 
 ## 快速開始
 
+想先用非機密的短講錄音或投影片 PDF 看一次對位筆記的實際輸出，再決定要不要配本機 Python、`ffmpeg` 與顯卡環境，可以先[在瀏覽器上傳錄音或投影片試跑 Lecture to Notes](https://socialistic.ai/zh-Hant/skill/lecture-to-notes-a85f6a?utm_source=github&utm_medium=readme&utm_campaign=20261209-audio-transcription&utm_content=hyperlink)（含臨床個資／機密內容或完整多小時課程，請直接跑下方的本機管線）。
+
 ```bash
 git clone https://github.com/drpwchen/lecture-to-notes
 cd lecture-to-notes
