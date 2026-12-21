@@ -79,12 +79,16 @@ def build(xlf_dir, gran, fig_dir, fig_rel):
             continue
 
         # cover span: each slide covers from its start until the next slide's start
-        ss = sorted(slides, key=lambda s: s.get("timestamp_start", 0))
+        # (a no_audio slide was never reached by the recording: its timestamp 0 is
+        # "none", so it goes after everything that has a real time)
+        ss = sorted((s for s in slides if not s.get("no_audio")),
+                    key=lambda s: s.get("timestamp_start", 0))
         cover = {}
         for i, s in enumerate(ss):
             cover[id(s)] = ss[i + 1].get("timestamp_start") if i + 1 < len(ss) else None
 
-        ev = [(s.get("timestamp_start", 0), 0, "slide", s) for s in slides]
+        ev = [(float("inf") if s.get("no_audio") else s.get("timestamp_start", 0),
+               0, "slide", s) for s in slides]
         ev += [(float(s.get("start", 0)), 1, "seg", s) for s in segs]
         ev.sort(key=lambda x: (x[0], x[1]))
 
@@ -104,7 +108,8 @@ def build(xlf_dir, gran, fig_dir, fig_rel):
                 if o.get("vlm_skip"):
                     mark += " ·VLM未處理"
                 ce = cover.get(id(o))
-                span = f"{ts(t)}-{ts(ce)}" if ce else f"{ts(t)}→"
+                span = ("未錄到音（無對應逐字稿）" if o.get("no_audio")
+                        else f"{ts(t)}-{ts(ce)}" if ce else f"{ts(t)}→")
                 out.append(f"\n**🎞 {span} — {fn}** `[{ctype}{mark}]`")
                 out.append(f"![{tag}]({fig_rel}/{tag})")
                 if labels:

@@ -687,7 +687,7 @@ def preprocess(md, seg):
         inner = m.group(1)
         # Fast path: the whole run is `<a filename the manifest knows> <time>`. Needed
         # because a filename may itself contain a list separator —
-        # `20221029_143246病例-ACL, PCL, menis, Ten elbo, TFCC.mp4` is one real clip,
+        # `case 3 - knee, elbow, wrist.mp4` is one real clip,
         # and the general grammar would read those commas as a list of times.
         whole = re.match(r'^\s*(.+?)\s+(\d{1,3}):([0-5]\d)\s*$', inner)
         if whole and MEDIA_REL and os.path.basename(whole.group(1)) in MEDIA_REL:
@@ -977,6 +977,8 @@ def build_slide_blocks():
                 continue
             if not (g.get("dedup") or {}).get("is_canonical", True):
                 continue
+            if g.get("no_audio"):      # never on screen in the recording: nowhere to jump to
+                continue
             text = _slide_text(g)
             if not text or text == prev_text:   # scene-dedup survivors can still repeat text
                 continue
@@ -1212,8 +1214,9 @@ def make_page(sections_wrapped, timeline, media_root):
       <span class="drag-handle" id="drag-handle" title="拖曳移動影片框">⠿ 拖曳移動</span>
       <button class="float-min" id="video-min-toggle" data-toggle-min type="button" title="縮小／還原影片框">－</button>
     </div>
-    <video id="player" controls preload="metadata"></video>
+    <video id="player" controls playsinline preload="metadata"></video>
     <div class="controls">
+      <button id="video-collapse" class="control-button narrow-only" data-toggle-min type="button" title="收合／展開影片">收合影片</button>
       <button id="toggle-scroll" class="control-button active" type="button">自動捲動：開</button>
       <button id="video-float-toggle" class="control-button" data-toggle-float type="button" title="影片框：長條 ↔ 浮動">浮動</button>
     </div>

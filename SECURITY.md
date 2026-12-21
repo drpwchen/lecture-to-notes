@@ -18,7 +18,14 @@ was fixed without reproducing the exploit.
   transcript and OCR text as untrusted — see the 0.8.0 entry in `CHANGELOG.md`.
   A way to get script execution or a network request out of an exported page is
   in scope.
-- Stages 0–E run locally on files you give it. Audio leaves the machine only
-  with `--engine groq`; Stage D talks to the ollama server at `OLLAMA_URL`
-  (default `127.0.0.1`). Stage F synthesis is done by whichever LLM your agent
-  uses, and that model sees the stage outputs.
+- By default Stages 0–E run locally on files you give it. Audio leaves the machine only
+  through the opt-in hosted routes: `--engine groq` / `groq_asr.py` (Groq) and
+  `gemini_asr.py` / `asr_gemini_primary.py` (Google). The Groq route also sends the
+  `--initial-prompt` / `--initial-prompt-file` text if you give one. Slide images go to the ollama
+  server at `OLLAMA_URL` (default `127.0.0.1`), so they leave only if you point it at
+  another host or pick one of ollama's hosted `-cloud` models. `LECTURE_LOCAL_ONLY=1`
+  (or `privacy.local_only: true`) must stop all of these before anything is sent; a way
+  around it through normal use is in scope.
+- Stage F synthesis is done by whichever LLM your agent uses. That model sees the
+  transcript, the slide text and any slide image it opens; the switch above does not
+  cover it.

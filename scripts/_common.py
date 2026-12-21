@@ -146,22 +146,29 @@ def local_only() -> bool:
         return v not in ("0", "false", "no", "off")
     try:
         cfg = load_config()
-    except Exception:  # noqa: BLE001 — unreadable config: the env var still works
-        return False
+    except Exception:  # noqa: BLE001 — no pyyaml / a typo: still find a switch that is on
+        try:
+            with open(os.path.join(SKILL_DIR, "config.yaml"), encoding="utf-8") as fh:
+                return bool(re.search(r"^\s*local_only:\s*[\"']?(true|yes|on|1)\b", fh.read(),
+                                      re.I | re.M))
+        except (OSError, UnicodeDecodeError):
+            return False
     return bool((cfg.get("privacy") or {}).get("local_only"))
 
 
-def require_network_allowed(what: str) -> None:
+def require_network_allowed(what: str, instead: str = "use the local engine") -> None:
     """Fail closed (exit 2) before anything is sent out while local-only mode is on.
 
     No stage ever falls back from local to a cloud service; this guard is for
-    the explicit cloud routes (``--engine groq``, Gemini), so a run started
-    with ``LECTURE_LOCAL_ONLY=1`` cannot upload audio through a mistyped flag.
+    the cloud routes (``--engine groq``, Gemini, an ollama that is not on this
+    machine), so a run started with
+    ``LECTURE_LOCAL_ONLY=1`` cannot upload audio or slide images through a
+    mistyped flag or a default. ``instead`` names the way to stay local.
     """
     if local_only():
         _die(f"ERROR: local-only mode is on (LECTURE_LOCAL_ONLY / config "
-             f"privacy.local_only) — refusing to {what}. Unset it to allow the "
-             "upload, or use the local engine.")
+             f"privacy.local_only) — refusing to {what}. Nothing was sent. "
+             f"Unset it to allow the upload, or {instead}.")
 
 
 # ----------------------------------------------------------------------
@@ -246,7 +253,14 @@ def setup_nvidia_path() -> None:
     if sys.platform == "win32":
         import importlib.util
         for pkg in ("nvidia.cublas", "nvidia.cudnn"):
-            spec = importlib.util.find_spec(pkg)
+            # find_spec("a.b") imports the parent package "a" first, so a machine
+            # with no NVIDIA pip packages at all (every no-GPU laptop) gets
+            # ModuleNotFoundError here, not None. That used to abort the run even
+            # with --device cpu. A missing package just means "nothing to add".
+            try:
+                spec = importlib.util.find_spec(pkg)
+            except (ImportError, ValueError):
+                continue
             if spec and spec.submodule_search_locations:
                 for loc in spec.submodule_search_locations:
                     bin_dir = os.path.join(loc, "bin")
@@ -379,13 +393,10 @@ def gpu_lease_ctx(name: str, min_free_mb: int = 6000, timeout: float = 2400):
       the inner acquire short-circuits — no self-deadlock;
     * standalone, it queues like everyone else and RAISES on acquire timeout —
       never run the GPU without the lease;
-    * where ``~/.claude/scripts/gpu_lease.py`` does not exist (open-source
-      copies of this pipeline on other machines) it is a silent no-op.
+    * where no ``gpu_lease`` module is importable (the normal case outside the
+      author's machine) it is a silent no-op.
     """
     import contextlib
-    lease_dir = os.path.expanduser("~/.claude/scripts")
-    if lease_dir not in sys.path:
-        sys.path.insert(0, lease_dir)
     try:
         from gpu_lease import lease
     except ImportError:

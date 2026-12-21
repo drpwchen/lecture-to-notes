@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Look at a folder of dropped lecture material and print the pipeline to run.
 
-    python route_inputs.py <dir> [--recursive] [--json] [--out-dir DIR]
+    python route_inputs.py <dir> [--recursive] [--json] [--out-dir DIR] [--no-gpu]
 
 The skill has three entry paths (video / PDF deck / loose slide images) and the
 combinations are where material gets dropped: an audio recording plus a folder
@@ -22,15 +22,23 @@ Two things are deliberately NOT defaulted:
     checks them, because filename order and mtime have both silently dropped
     and reordered material before.
 
+`--no-gpu` prints the plan for a computer without an NVIDIA card: transcription goes
+to Groq (audio leaves the machine; needs a free GROQ_API_KEY) and slide vision is
+switched off (`--vlm-engine none`), so neither a model nor ollama is needed. In
+local-only mode (LECTURE_LOCAL_ONLY / config privacy.local_only) no printed command
+sends anything out: transcription stays on the CPU, slide vision stays on local ollama (or off, with
+`--no-gpu`).
+
 `--json` is the machine interface. Next to each copy-pastable `cmd` string, a
 step carries the same command as an ==argv list== (run it without a shell — no
 quoting, no parsing), plus what an agent or workflow engine needs to approve it
-up front: `network` ("none" / "loopback" for the local ollama server),
+up front: `network` ("none" / "loopback" for the local ollama server /
+"internet" for a cloud API, i.e. Groq),
 `gpu` (loads a model into VRAM), `reads` / `writes` (paths; a directory means
 anything under it), and `placeholders` — the `<LANG>`-style tokens a human must
 fill in first. `runnable` is true only when there is an argv and no placeholder
-is left. Steps that are not a command (Stage F, the PDF render note, picking
-the timeline transcript) have `argv: null`.
+is left. Steps that are not a command (the segment plan, Stage F, picking the
+timeline transcript) have `argv: null`.
 """
 import argparse
 import json
@@ -41,6 +49,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+from _common import local_only  # noqa: E402
 
 VIDEO_EXT = (".mp4", ".mov", ".mkv", ".avi", ".m4v", ".mts")
 AUDIO_EXT = (".m4a", ".mp3", ".wav", ".flac", ".aac", ".ogg")
@@ -101,7 +110,12 @@ def _py(script, *args):
     return ["python", os.path.join(HERE, script)] + [str(a) for a in args]
 
 
-def build_plan(buckets, in_dir, out_dir):
+def _cmd(argv):
+    """The copy-pastable string of an argv list."""
+    return " ".join([argv[0]] + [_q(a) for a in argv[1:]])
+
+
+def build_plan(buckets, in_dir, out_dir, no_gpu=False):
     """-> {"inputs": {...}, "questions": [...], "steps": [...], "warnings": [...]}
 
     Each step is {"n", "what", "why", "cmd"|None} plus the structured fields
@@ -119,6 +133,7 @@ def build_plan(buckets, in_dir, out_dir):
     # ASR subdir as soon as there is more than one recording.
     ground_dir = out_dir
 
+    stay_local = local_only()
     has_speech = bool(video or audio)
     if has_speech:
         questions.append(
@@ -170,13 +185,27 @@ def build_plan(buckets, in_dir, out_dir):
     # --- Transcription ------------------------------------------------
     speech_files = video + audio
     if speech_files:
-        add("GPU pre-flight",
-            "Whisper needs ~5-6 GB free VRAM; running it against a loaded model "
-            "OOMs mid-stage or fragments silently.",
-            f'python {_q(os.path.join(scripts, "gpu_check.py"))} '
-            f'--out-dir {_q(out_dir)} --min-free-mb 6000',
-            argv=_py("gpu_check.py", "--out-dir", out_dir, "--min-free-mb", 6000),
-            writes=[out_dir])
+        # Extra flags for a machine without an NVIDIA card.
+        asr_flags = ([] if not no_gpu
+                     else ["--device", "cpu", "--model", "small"] if stay_local
+                     else ["--engine", "groq"])
+        use_groq = "groq" in asr_flags
+        if use_groq:
+            warnings.append(
+                "--no-gpu: transcription uploads the audio to Groq. Set GROQ_API_KEY "
+                "first (free key: https://console.groq.com/keys). ==Never do this with a "
+                "recording that contains patient information== — set LECTURE_LOCAL_ONLY=1 "
+                "and re-run this router for a plan that stays on this computer.")
+        if not no_gpu:
+            add("GPU pre-flight",
+                "Whisper needs ~5-6 GB free VRAM; running it against a loaded model "
+                "OOMs mid-stage or fragments silently.",
+                f'python {_q(os.path.join(scripts, "gpu_check.py"))} '
+                f'--out-dir {_q(out_dir)} --min-free-mb 6000',
+                argv=_py("gpu_check.py", "--out-dir", out_dir, "--min-free-mb", 6000),
+                writes=[out_dir])
+            warnings.append("No NVIDIA graphics card in this computer? Re-run this router "
+                            "with --no-gpu; the commands above would stop or crawl.")
         multi = len(speech_files) > 1
         for f in speech_files:
             # One ASR dir per source when there are several: they all write
@@ -187,16 +216,23 @@ def build_plan(buckets, in_dir, out_dir):
                      if multi else out_dir)
             # Bare defaults = the adopted config (asr-benchmark 2026-07-12); the
             # old --batch-size 3 --beam-size 10 lost recall and got copied forward.
+            t_argv = _py("transcribe_video.py", f, "--output-dir", f_out,
+                         "--lang", "<LANG>", *asr_flags)
             add(f"transcribe {os.path.basename(f)}",
-                "local faster-whisper, 0 Claude tokens. --lang is mandatory; "
-                "add no tuning flags (bare defaults are the adopted config)."
+                ("hosted Whisper at Groq: the audio is uploaded, nothing runs on this "
+                 "machine's graphics card. --lang is mandatory. If it stops half-way, "
+                 "run the same command again: finished parts are not sent twice."
+                 if use_groq else
+                 "faster-whisper on the CPU (small model): nothing leaves this computer, "
+                 "but expect it to take about as long as the recording or longer. "
+                 "--lang is mandatory."
+                 if no_gpu else
+                 "local faster-whisper, 0 Claude tokens. --lang is mandatory; "
+                 "add no tuning flags (bare defaults are the adopted config).")
                 + (" Separate out-dir per source: they all write transcript.json."
                    if multi else ""),
-                f'python {_q(os.path.join(scripts, "transcribe_video.py"))} '
-                f'{_q(f)} --output-dir {_q(f_out)} --lang <LANG>',
-                argv=_py("transcribe_video.py", f, "--output-dir", f_out,
-                         "--lang", "<LANG>"),
-                reads=[f], writes=[f_out], gpu=True)
+                _cmd(t_argv), argv=t_argv, reads=[f], writes=[f_out],
+                network="internet" if use_groq else "none", gpu=not no_gpu)
         first_speech = speech_files[0]
         asr_dir = (os.path.join(out_dir, "asr",
                                 os.path.splitext(os.path.basename(first_speech))[0])
@@ -238,23 +274,27 @@ def build_plan(buckets, in_dir, out_dir):
     slide_route = None
     if pdf:
         slide_route = "pdf"
+        r_argv = _py("render_pdf.py", pdf[0], "-o", out_dir)
         add("extract PDF text + page renders",
             "PDF text is canonical: more accurate than OCR, faster, 0 tokens. "
             "Preferred over video frames whenever a deck exists.",
-            f'# fitz: write {_q(os.path.join(out_dir, "pdf_text.json"))} + '
-            f'render each page to {_q(os.path.join(out_dir, "slides"))}/'
-            f'page_NN.jpg  (source: {_q(pdf[0])})',
-            reads=[pdf[0]],
+            _cmd(r_argv), argv=r_argv, reads=[pdf[0]],
             writes=[os.path.join(out_dir, "pdf_text.json"),
                     os.path.join(out_dir, "slides")])
+        # One recording: its length is measured. Several: which one is the timeline is
+        # a human decision, so the number stays a placeholder.
+        length = ([] if not speech_files
+                  else ["--audio", speech_files[0]] if len(speech_files) == 1
+                  else ["--audio-duration-sec", "<SECONDS>"])
+        b_argv = _py("build_slides_from_pdf.py", out_dir, *length)
         add("build slides from the PDF",
-            "Path B bridge into Stage D/E.",
-            f'python {_q(os.path.join(scripts, "build_slides_from_pdf.py"))} '
-            f'{_q(out_dir)}'
-            + (' --audio-duration-sec <SECONDS>' if speech_files else ''),
-            argv=_py("build_slides_from_pdf.py", out_dir,
-                     *(["--audio-duration-sec", "<SECONDS>"] if speech_files else [])),
-            reads=[out_dir], writes=[out_dir])
+            "Path B bridge into Stage D/E."
+            + (" The pages are spread evenly over the recording; if it covers only part "
+               "of the deck, add e.g. `--slides-covered 1-6` (pages 1 to 6)."
+               if speech_files else ""),
+            _cmd(b_argv), argv=b_argv,
+            reads=[out_dir] + (speech_files if len(speech_files) == 1 else []),
+            writes=[out_dir])
         if len(pdf) > 1:
             warnings.append(f"{len(pdf)} PDFs present — the command above uses "
                             "one lecture dir; run one lecture at a time.")
@@ -301,50 +341,75 @@ def build_plan(buckets, in_dir, out_dir):
                 "synthesising: a transcript-only note loses every figure.")
 
     if slide_route:
+        vlm = "none" if no_gpu else "local" if stay_local else None
+        v_argv = _py("vlm_signals.py", out_dir, *(["--vlm-engine", vlm] if vlm else []))
         add("VLM signals (Stage D)",
-            "semantic signals per canonical slide (no OCR — Stage B/PDF text is "
-            "the text source). ==Never skip for speed.==",
-            f'python {_q(os.path.join(scripts, "vlm_signals.py"))} {_q(out_dir)}',
-            argv=_py("vlm_signals.py", out_dir), reads=[out_dir], writes=[out_dir],
-            network="loopback", gpu=True)     # ollama HTTP on 127.0.0.1
+            {"none": "--no-gpu: no slide-vision model is run; the notes use the slides' "
+                     "own text (PDF / OCR). The step still has to run: the next ones read "
+                     "its output.",
+             "local": "semantic signals per canonical slide, by ollama on this machine "
+                      "(local-only mode is on: slide images stay here). ==Never skip for "
+                      "speed.=="}.get(
+                vlm,
+                "semantic signals per canonical slide (no OCR — Stage B/PDF text is "
+                "the text source), by ollama on this machine. ==Never skip for "
+                "speed.== No ollama -> `--vlm-engine none`."),
+            _cmd(v_argv), argv=v_argv, reads=[out_dir], writes=[out_dir],
+            network="none" if vlm == "none" else "loopback",
+            gpu=vlm != "none")
+    if speech_files and ground_dir != out_dir:
+        # ground_slides.py (and the viewer) read transcript.json from the lecture dir
+        # itself, so the chosen timeline's transcript has to sit there.
+        add("pick the timeline transcript",
+            "Stage E and the web viewer read transcript.json from the lecture dir "
+            "itself. Decide which source is the note's timeline (the one whose clock "
+            "the slides are aligned to) and put its transcript there.",
+            f'copy {_q(os.path.join(ground_dir, "transcript.json"))} '
+            f'{_q(os.path.join(out_dir, "transcript.json"))}'
+            '   # <- swap in whichever ASR dir is the timeline',
+            reads=[os.path.join(ground_dir, "transcript.json")],
+            writes=[os.path.join(out_dir, "transcript.json")])
+    if slide_route:
         if speech_files:
-            if ground_dir != out_dir:
-                # ground_slides.py reads slides_vlm.json AND transcript.json from
-                # one directory, so the chosen timeline's transcript has to be
-                # the one sitting next to the slides.
-                add("pick the timeline transcript",
-                    "Stage E reads slides_vlm.json and transcript.json from the "
-                    "SAME dir. Decide which source is the note's timeline (the "
-                    "one whose clock the slides are aligned to) and put its "
-                    "transcript there.",
-                    f'copy {_q(os.path.join(ground_dir, "transcript.json"))} '
-                    f'{_q(os.path.join(out_dir, "transcript.json"))}'
-                    '   # <- swap in whichever ASR dir is the timeline',
-                    reads=[os.path.join(ground_dir, "transcript.json")],
-                    writes=[os.path.join(out_dir, "transcript.json")])
             add("transcript grounding (Stage E)",
                 "ties each slide to the words spoken over it. ==Never skip.==",
                 f'python {_q(os.path.join(scripts, "ground_slides.py"))} '
                 f'{_q(out_dir)}',
                 argv=_py("ground_slides.py", out_dir), reads=[out_dir], writes=[out_dir])
+
+    # --- Synthesis + HTML viewer --------------------------------------
+    plan_json = os.path.join(out_dir, "seg_plan.json")
+    w_argv = _py("build_single_talk_web.py", out_dir, "--plan", plan_json, "--video",
+                 speech_files[0] if len(speech_files) == 1 else "<TIMELINE_RECORDING>",
+                 ) if speech_files else None
+    w_reads = [out_dir] + (speech_files if len(speech_files) == 1 else [])
+    if speech_files:
+        add("segment plan (Claude)",
+            f"read transcript.json and the slides, then write {plan_json}: a JSON list, "
+            'one row per topic — {"seg": 1, "start": "00:00", "end": "05:30", "slug": '
+            '"opening", "title_zh": "開場"}. Rows must not overlap and the last one ends '
+            "where the recording ends.", None,
+            reads=[out_dir], writes=[plan_json], network=None)
+        add("assemble the web viewer folder",
+            "cuts the transcript into the planned segments and lists the L3/*.md note "
+            "files Stage F has to write next.",
+            _cmd(w_argv), argv=w_argv, reads=w_reads, writes=[out_dir])
+    if slide_route or speech_files:
         add("Stage F synthesis (Claude)",
             "the only step that costs tokens: read the stage outputs and write "
-            "the vault note, then render embeds + finalize.", None,
+            "the vault note, then render embeds + finalize."
+            + (" Also write the L3/*.md files the previous step listed."
+               if speech_files else ""), None,
             reads=[out_dir], network=None)   # whichever LLM the agent uses
-
-    if video:
-        add("web viewer export (default whenever there is video)",
-            "single talks get the synced HTML viewer too, not just workshops. "
-            "Write a segment plan (JSON list: seg/start/end/slug/title_zh), "
-            "assemble, have Stage F write the L3 files, then --export. "
-            "Compression default is H.265 CRF 24 (self-use); --codec h264 when "
-            "sharing to machines you can't verify.",
-            f'python {_q(os.path.join(scripts, "build_single_talk_web.py"))} '
-            f'{_q(out_dir)} --plan {_q(os.path.join(out_dir, "seg_plan.json"))} '
-            f'--export',
-            argv=_py("build_single_talk_web.py", out_dir,
-                     "--plan", os.path.join(out_dir, "seg_plan.json"), "--export"),
-            reads=[out_dir], writes=[out_dir])
+    if speech_files:
+        add("web viewer export (default whenever there is a recording)",
+            "single talks get the synced HTML viewer too, not just workshops; an "
+            "audio-only recording works the same way. It refuses while an L3 file is "
+            "missing. Needs pandoc."
+            + (" Compression default is H.265 CRF 24 (self-use); --codec h264 when "
+               "sharing to machines you can't verify." if video else ""),
+            _cmd(w_argv + ["--export"]), argv=w_argv + ["--export"],
+            reads=w_reads, writes=[out_dir])
 
     # --- Things this router refuses to guess about ---------------------
     for p in buckets["convert_first"]:
@@ -415,6 +480,9 @@ def main():
     ap.add_argument("--out-dir", default=None,
                     help="lecture output dir to put in the printed commands "
                          "(default: <dir>/_lecture)")
+    ap.add_argument("--no-gpu", action="store_true",
+                    help="plan for a computer without an NVIDIA card: Groq "
+                         "transcription (audio is uploaded), no slide-vision model")
     ap.add_argument("--json", action="store_true",
                     help="emit the machine-readable plan instead of the "
                          "human-readable one")
@@ -434,7 +502,7 @@ def main():
               f"(looked for video/audio/pdf/images)", file=sys.stderr)
         sys.exit(2)
 
-    plan = build_plan(buckets, in_dir, out_dir)
+    plan = build_plan(buckets, in_dir, out_dir, no_gpu=args.no_gpu)
     if args.json:
         print(json.dumps(plan, ensure_ascii=False, indent=2))
     else:

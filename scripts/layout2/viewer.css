@@ -2,8 +2,10 @@
 :root{--bg:#fafaf7;--panel:#fffefb;--fg:#23211c;--muted:#766f63;--line:#e5e1d8;--accent:#1f6f54;--accent2:#b5651d;--active:#fff2a8;--soft:#eef6f1;--dark:#151515}
 *{box-sizing:border-box}
 html,body{height:100%;overflow:hidden}
-/* outer shell: thin header + main + thin footer. minmax(0,1fr) keeps the inner scroll chain alive */
-body{margin:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:var(--bg);color:var(--fg);font-family:"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;line-height:1.68}
+/* outer shell: thin header + main + thin footer. minmax(0,1fr) keeps the inner scroll chain alive;
+   the single minmax(0,1fr) COLUMN stops the nowrap course title in the header from widening the page
+   past the viewport (on a 390px phone it made the page 766px wide and pushed ☰ off-screen) */
+body{margin:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;background:var(--bg);color:var(--fg);font-family:"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;line-height:1.68}
 button{font:inherit}
 
 /* ---- header / footer ---- */
@@ -32,7 +34,7 @@ button{font:inherit}
 .sr-text{flex:1 1 auto;font-size:.84rem;overflow:hidden}
 .sr-text mark{background:var(--active);color:inherit;padding:0 .08em;border-radius:3px}
 .sr-ts{flex:none;color:var(--accent2);font-size:.76rem;font-variant-numeric:tabular-nums;white-space:nowrap}
-@media(max-width:720px){.ph-search{max-width:none}.page-head{flex-wrap:wrap}}
+
 .page-foot{padding:.24rem .9rem;background:#f0ede4;color:var(--muted);font-size:.74rem;text-align:right;border-top:1px solid var(--line)}
 
 /* ---- main 3-column app ---- */
@@ -175,24 +177,71 @@ body.no-home #home-btn{display:none}
 /* ============================================================
    Responsive — THREE tiers (replaces the old single <=1180 rule)
    wide  (>1180)   : 3 columns, embedded video box
-   mid   (721-1180): Segments visible, video floats (JS sets video-floating)
-   narrow(<=720)   : Segments collapsed (overlay drawer), video floats, notes full-width & scrollable
-   JS sets drawer/float state per breakpoint; CSS only styles each state.
+   mid   (769-1180): Segments visible, video floats (JS sets video-floating)
+   phone (<=768)   : ONE reading column. Video pinned on top (small 16:9, collapsible to a
+                     one-line bar), notes full-width below it, one pane at a time (總整理 or
+                     逐字稿 — JS leaves 同顯), Segments = a slide-in menu under the header.
+   JS sets drawer/float/mode state per breakpoint; CSS only styles each state.
+   The 768 here and mqlNarrow in viewer.js must stay the same number.
    ============================================================ */
-@media(max-width:720px){
-  .app-v3{display:block;height:100%;overflow:hidden}
+.narrow-only{display:none}
+@media(max-width:768px){
+  @supports(height:100dvh){html,body{height:100dvh}}   /* phone URL bar: 100% would hide the bottom */
+
+  /* header: title + buttons on row 1, full-width search on row 2 */
+  .page-head{flex-wrap:wrap;gap:.35rem .45rem;padding:.35rem .5rem}
+  .page-head .ph-meta{flex:1 1 0;order:1}
+  .page-head .ph-date,.page-head .type-badge{display:none}
+  .page-head .ph-title{font-size:1rem}
+  .ph-tools{order:2;gap:.25rem}
+  .ph-btn{min-width:2.3rem;min-height:2.3rem;padding:.2rem .4rem;font-size:1rem}
+  .ph-search{order:3;flex:1 1 100%;max-width:none;min-width:0;margin:0}
+  .ph-search-input{font-size:16px;padding:.35rem .7rem}     /* <16px makes iOS zoom the page on focus */
+  .search-results{max-height:min(70vh,560px)}
+  .sr-item{padding:.6rem .7rem}
+  .sr-text{font-size:.95rem}
+  .page-foot{display:none}
+
+  /* one column: video bar on top, notes fill the rest */
+  .app-v3{display:flex;flex-direction:column;height:100%;overflow:hidden}
   .col-resizer{display:none}
-  .note-workspace{height:100%;border-right:0}
-  /* KEEP the split-resizer visible at narrow so 同顯's top/bottom divider stays draggable at every
-     width. (Hiding it removed it from the grid → replay-pane fell into the 7px track and collapsed.)
-     Make it a touch-friendlier 12px row here. */
+  .video-pane{flex:none;height:auto;padding:.4rem .5rem;gap:.35rem;border-right:0;border-bottom:1px solid #2b2b2b}
+  .video-pane video{flex:none;width:100%;height:auto;aspect-ratio:16/9;max-height:30vh}
+  .video-pane .now{display:none}
+  .video-pane .control-button{font-size:.9rem;padding:.3rem .85rem}
+  #video-float-toggle{display:none}          /* a floating window on a phone covers the text */
+  .narrow-only{display:inline-block}
+  body.video-min #player{display:none}       /* collapsed: only the one-line control bar stays */
+  .note-workspace{flex:1 1 auto;height:auto;min-height:0;border-right:0}
+
+  .note-toolbar{padding:.4rem .6rem;gap:.4rem}
+  .note-toolbar .title{font-size:.95rem}
+  .modebar button{font-size:.9rem;padding:.3rem .75rem}
+  .modebar button[data-mode="split"]{display:none}   /* two half-height panes are unreadable here */
+  /* if 同顯 is ever on (JS off), keep the divider draggable */
   .split-notes{grid-template-rows:minmax(0,var(--summary-row,1fr)) 12px minmax(0,1fr)}
   .split-resizer{height:12px}
-  /* drawer becomes a right-side overlay sheet below the header (so the ☰ stays reachable to close it) */
-  .segment-drawer{position:fixed;top:38px;right:0;width:min(82vw,300px);height:calc(100% - 38px);z-index:55;box-shadow:-6px 0 18px rgba(0,0,0,.25)}
+
+  /* reading column: nothing wider than the screen, body text 16px */
+  .note-half{padding:0 .85rem 1.4rem}
+  .pane-label{margin:0 -.85rem .3rem;padding:.45rem .85rem .3rem;font-size:.72rem}
+  .note-panel{font-size:1rem}
+  .note-panel h1{font-size:1.2rem}
+  .note-panel h2{font-size:1.08rem}
+  .note-panel p,.note-panel li{overflow-wrap:anywhere}
+  .note-panel ul,.note-panel ol{padding-left:1.25rem}
+  .note-panel table{display:block;max-width:100%;overflow-x:auto;font-size:1rem}
+  .note-panel td,.note-panel th{overflow-wrap:break-word}
+  .note-panel pre{max-width:100%;overflow-x:auto}
+  .note-panel img,.note-panel video{max-width:100%;height:auto}
+  a.ts{font-size:.85em;padding:.05em .5em}
+  .home-grid{grid-template-columns:1fr}
+  .home-gist{font-size:.92rem}
+
+  /* Segments: slide-in menu below the header (☰ stays reachable to close it); a dimmed
+     backdrop over the notes, a tap on it closes the menu (viewer.js) */
+  .segment-drawer{position:fixed;top:var(--head-h,38px);right:0;bottom:0;height:auto;width:min(86vw,340px);z-index:55;box-shadow:-6px 0 18px rgba(0,0,0,.25)}
   body.drawer-closed .segment-drawer{display:none}
-  /* video floats on phones (JS enforces); default small but still honor a user resize (--float-w/h)
-     so the four-corner handles work on narrow too (#1) */
-  body.video-floating .video-pane{right:10px;bottom:10px;width:var(--float-w,min(72vw,280px));height:var(--float-h,min(42vh,200px))}
-  .page-foot{display:none}
+  body:not(.drawer-closed) .app-v3::after{content:"";position:fixed;left:0;right:0;bottom:0;top:var(--head-h,38px);background:rgba(0,0,0,.35);z-index:54}
+  .segment-card{padding:.7rem}
 }

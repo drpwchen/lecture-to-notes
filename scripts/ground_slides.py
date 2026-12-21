@@ -268,7 +268,10 @@ def compute_signals(slide, segments, cfg, fuzz_lib, window_seconds):
     w_start = max(0, ts_start - window_seconds)
     w_end = ts_end + window_seconds
 
-    win = window_segments(segments, w_start, w_end)
+    # A page the recording never reached carries timestamp 0 only because it has
+    # none. Matching it there handed it the talk's opening words.
+    no_audio = bool(slide.get("no_audio"))
+    win = [] if no_audio else window_segments(segments, w_start, w_end)
     seg_texts = [s.get("text", "") or "" for _, s in win]
     seg_ids = [i for i, _ in win]
     combined = " ".join(seg_texts)
@@ -296,7 +299,9 @@ def compute_signals(slide, segments, cfg, fuzz_lib, window_seconds):
     speaker_confusion_score = cue_density(seg_texts, g.get("confusion_cues", []))
 
     time_spent = max(0, ts_end - ts_start)
-    if time_spent < 10 and word_count < 30:
+    if no_audio:
+        speaker_skip_score = 0.0    # not recorded is not "the speaker skipped it"
+    elif time_spent < 10 and word_count < 30:
         speaker_skip_score = 0.9
     else:
         speaker_skip_score = max(0.0, min(1.0, 1.0 - speaker_reference_density))

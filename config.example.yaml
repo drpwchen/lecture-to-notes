@@ -327,7 +327,9 @@ gemini:
 # ---------------------------------------------------------------------------
 privacy:
   # true = the cloud transcription routes (transcribe_video --engine groq, gemini_asr.py,
-  # asr_gemini_primary.py) exit 2 before uploading anything. Env LECTURE_LOCAL_ONLY wins
+  # asr_gemini_primary.py) and slide vision that is not on this machine (vlm_signals.py with
+  # a remote OLLAMA_URL or one of ollama's hosted "-cloud" models) exit 2
+  # before uploading anything. Env LECTURE_LOCAL_ONLY wins
   # (1/true = on, 0/false = off). No stage ever falls back from local to cloud on its own.
   local_only: false
 

@@ -1,4 +1,20 @@
-"""Stage D: VLM enrichment for canonical slides only (ollama minicpm-v:8b).
+"""Stage D: VLM enrichment for canonical slides only.
+
+Two engines:
+  * ``--vlm-engine local`` (DEFAULT) — ollama minicpm-v:8b on the local GPU. If ollama
+    is not reachable (or the model is not pulled) the run STOPS before the slide loop
+    and names the options, instead of failing slide by slide. Slide images go to the
+    server in ``OLLAMA_URL``, which is this machine unless you point it elsewhere.
+    Under local-only mode (``LECTURE_LOCAL_ONLY=1`` or config ``privacy.local_only``)
+    an ollama on another host and ollama's hosted ``-cloud`` models are refused with
+    exit 2 before any image is read.
+  * ``--vlm-engine none`` — the formal "no slide vision" route for a machine without
+    ollama (e.g. a student laptop). Runs NO model: every canonical slide is recorded
+    as not analysed (``vlm_skip=True``, ``skip_reason="vlm_not_run"``,
+    ``vlm_signals=None``) and ``slides_vlm.json`` is written so Stage E grounding and
+    the notes stage still run, from OCR / PDF text only. It is never chosen
+    automatically — you have to ask for it — and it is recorded in provenance as
+    engine ``none``.
 
 Renamed from ``ocr_slides.py`` on 2026-08-02 — this stage never did OCR, and the
 misnomer was the source of the "three duplicate OCR scripts" confusion. The VLM
@@ -34,7 +50,8 @@ failure is a network/setup error and should fail fast; a long inference
 is normal for dense anatomy slides on a busy GPU.
 
 Usage:
-    python vlm_signals.py <out_dir> [--model minicpm-v:8b]
+    python vlm_signals.py <out_dir> [--vlm-engine local|none]
+                          [--model minicpm-v:8b]
                           [--num-ctx 4096]
                           [--connect-timeout 10] [--inference-timeout 120]
                           [--no-skip-gate] [--allow-empty]
@@ -73,7 +90,8 @@ except ImportError:
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
-from _common import atomic_write_json, contained_path, die_on_unsafe_path  # noqa: E402
+from _common import (atomic_write_json, contained_path, die_on_unsafe_path,  # noqa: E402
+                     require_network_allowed)
 from provenance import record as record_provenance  # noqa: E402
 
 try:
@@ -392,6 +410,126 @@ def call_ollama_with_retry(image_path, model, num_ctx,
     raise last_err
 
 
+# ----------------------------------------------------------------------
+# Engines
+# ----------------------------------------------------------------------
+
+ENGINE_LOCAL = "local"
+ENGINE_NONE = "none"
+SKIP_REASON_NOT_RUN = "vlm_not_run"
+
+
+def mark_vlm_not_run(slide):
+    """Record a canonical slide as NOT analysed (``--vlm-engine none``).
+
+    Same shape a failed slide has (``vlm_signals=None`` — every downstream
+    reader already does ``... or {}``), but flagged ``vlm_skip`` so build_L1
+    falls back to the slide's own OCR/PDF text, and with a skip_reason that says
+    this was a choice, not a decorative frame (``make_skipped_signals`` would
+    mislabel real slides ``decorative`` and Stage F would tier them down).
+    """
+    slide["vlm_skip"] = True
+    slide["skip_reason"] = SKIP_REASON_NOT_RUN
+    slide["vlm_signals"] = None
+    slide.setdefault("ocr", {}).update({
+        "vlm_text": "", "source": slide.get("ocr", {}).get("source") or "quick",
+        "parse_valid": False, "model_confidence": 0.0,
+        "vlm_engine": ENGINE_NONE, "vlm_model": None,
+    })
+    slide["pipeline_stage"] = "vlm"
+    return slide
+
+
+NO_VLM_NOTICE = (
+    "[vlm_signals] --vlm-engine none: no slide-vision model is run. {n} slide(s) "
+    "recorded as not analysed (skip_reason={reason}); the notes use each slide's "
+    "OCR / PDF text only. Diagrams, charts and images contribute no description. "
+    "To add it later: set up ollama and re-run without --vlm-engine none."
+)
+
+
+def run_without_vlm(out_dir, slides, canonical, non_canonical, dedup_path,
+                    slides_dir, out_path, log=None):
+    """Write slides_vlm.json with every canonical slide marked not analysed."""
+    results = [mark_vlm_not_run(s) for s in canonical]
+    for s in non_canonical:
+        s["pipeline_stage"] = "vlm"
+        s.setdefault("ocr", {}).setdefault("vlm_text", "")
+        s["ocr"].setdefault("source", "quick")
+        s["ocr"].setdefault("parse_valid", False)
+        s["ocr"].setdefault("model_confidence", 0.0)
+        s.setdefault("vlm_signals", None)
+        s.setdefault("vlm_skip", False)
+        s.setdefault("skip_reason", None)
+        results.append(s)
+    results.sort(key=lambda s: s["slide_id"])
+    atomic_write_json(out_path, results)
+    record_provenance(out_dir, "vlm", [out_path], [dedup_path, slides_dir],
+                      tool="vlm_signals.py", provider="none", engine=ENGINE_NONE,
+                      model=None, network="none",
+                      params={"vlm_engine": ENGINE_NONE, "n_canonical": len(canonical),
+                              "n_not_run": len(canonical),
+                              "skip_reason": SKIP_REASON_NOT_RUN})
+    print(NO_VLM_NOTICE.format(n=len(canonical), reason=SKIP_REASON_NOT_RUN),
+          file=sys.stderr)
+    print(f"Done: 0 VLM calls, {len(canonical)} slide(s) not analysed "
+          f"-> {out_path}")
+    if log:
+        log.stage_done(success=True, n_canonical=len(canonical), n_vlm_called=0,
+                       n_vlm_not_run=len(canonical), engine=ENGINE_NONE)
+        log.close()
+
+
+def _ollama_on_this_machine():
+    from urllib.parse import urlparse
+    return (urlparse(OLLAMA_URL).hostname or "").lower() in ("127.0.0.1", "localhost", "::1")
+
+
+def refuse_remote_ollama(model):
+    """Local-only mode: ``--vlm-engine local`` must really be local. Two ways it is
+    not: OLLAMA_URL names another host, or the tag is one of ollama's hosted
+    models (``...-cloud`` / ``:cloud``), which the local daemon forwards."""
+    if not _ollama_on_this_machine():
+        require_network_allowed(f"send slide images to ollama at {_ollama_base()} (OLLAMA_URL)",
+                                "point OLLAMA_URL at this machine / use --vlm-engine none")
+    if model.lower().endswith(("-cloud", ":cloud")):
+        require_network_allowed(f"send slide images to the hosted ollama model {model!r}",
+                                "pick a model that runs on this machine / use --vlm-engine none")
+
+
+def _ollama_base(url=None):
+    from urllib.parse import urlparse
+    u = urlparse(url or OLLAMA_URL)
+    return f"{u.scheme}://{u.netloc}"
+
+
+NO_VLM_ENGINE_HELP = (
+    "  Pick one:\n"
+    "    1. Run without slide vision (OCR / PDF text only; fully supported):\n"
+    "         python vlm_signals.py <out_dir> --vlm-engine none\n"
+    "    2. Install ollama (https://ollama.com), run `ollama pull {model}`, start it,\n"
+    "       then re-run with --vlm-engine local (needs a GPU with ~6 GB for speed).\n"
+)
+
+
+def ollama_preflight(model, connect_timeout=3):
+    """Return None when ollama answers and has ``model``, else a one-line reason.
+
+    Without this, an absent ollama showed up as every slide failing with a
+    connection error until the fail-ratio guard tripped.
+    """
+    try:
+        r = requests.get(_ollama_base() + "/api/tags", timeout=(connect_timeout, 10))
+        r.raise_for_status()
+        names = {m.get("name", "") for m in (r.json().get("models") or [])}
+    except Exception as e:  # noqa: BLE001 — any failure = not usable
+        return f"ollama is not reachable at {_ollama_base()} ({type(e).__name__})"
+    want = model if ":" in model else model + ":latest"
+    if want not in names and model not in names:
+        return f"ollama is running but model {model!r} is not pulled (`ollama pull {model}`)"
+    return None
+
+
 def extract_json(raw_text):
     """Try to parse JSON, with progressive repair fallbacks:
        1. direct json.loads
@@ -451,15 +589,19 @@ def normalize_signals(parsed):
 
 def process_slide(slide, slides_dir, model, num_ctx,
                   connect_timeout, inference_timeout,
-                  log=None, max_retries=2, sampling=None):
+                  log=None, max_retries=2, sampling=None,
+                  engine=ENGINE_LOCAL):
     """Run VLM on one slide with transient-error retry (2x with backoff).
 
     Sets vlm_skip=False on success/failure paths (caller handles the
-    skip path before this function).
+    skip path before this function). The engine/model that produced the signals
+    are recorded in
+    ``ocr.vlm_engine`` / ``ocr.vlm_model`` (vlm_cache keys on them).
     """
     img_path = contained_path(slides_dir, slide["filename"], what="slide filename")
     slide["vlm_skip"] = False
     slide["skip_reason"] = None
+    slide.setdefault("ocr", {}).update({"vlm_engine": engine, "vlm_model": model})
 
     if not os.path.isfile(img_path):
         slide.setdefault("ocr", {}).update({
@@ -557,8 +699,13 @@ def process_slide(slide, slides_dir, model, num_ctx,
 def main():
     parser = argparse.ArgumentParser(description="Stage D: VLM enrichment with pre-skip gate")
     parser.add_argument("out_dir", help="Lecture output directory")
+    parser.add_argument("--vlm-engine", choices=[ENGINE_LOCAL, ENGINE_NONE],
+                        default=ENGINE_LOCAL,
+                        help="local (default; ollama on this machine) or none (run no "
+                             "model; slides recorded as not analysed, notes use OCR/PDF "
+                             "text only — for a machine without ollama)")
     parser.add_argument("--model", "-m", default="minicpm-v:8b",
-                        help="Ollama VLM model (default: minicpm-v:8b)")
+                        help="Ollama VLM model for --vlm-engine local (default: minicpm-v:8b)")
     parser.add_argument("--num-ctx", type=int, default=4096,
                         help="Ollama num_ctx (default: 4096)")
     parser.add_argument("--connect-timeout", type=int, default=10,
@@ -596,6 +743,11 @@ def main():
         print(f"ERROR: --max-retries must be >= 0 (got {args.max_retries}); "
               "0 disables retrying.", file=sys.stderr)
         sys.exit(2)
+    engine = args.vlm_engine
+    if engine == ENGINE_LOCAL:
+        refuse_remote_ollama(args.model)
+    model = None if engine == ENGINE_NONE else args.model
+    print(f"[vlm_signals] engine={engine} model={model}")
 
     # ---- Machine-wide GPU lease (2026-08-10, replaces the pause-flag wait) ----
     # The old best-effort wait_if_paused swallowed every exception and, after
@@ -604,15 +756,16 @@ def main():
     # atexit on every exit path (hard crashes self-heal via reap_on_pid_death).
     # No-op under a lease-holding parent (GPU_LEASE_BYPASS=1) and on boxes
     # without the lease script.
-    import atexit
-    from _common import gpu_lease_ctx
-    _lease_cm = gpu_lease_ctx("vlm_signals", min_free_mb=5000, timeout=7200)
-    try:
-        _lease_cm.__enter__()
-    except RuntimeError as e:
-        print(f"[vlm_signals] GPU lease unavailable — aborting: {e}", file=sys.stderr)
-        sys.exit(1)
-    atexit.register(lambda: _lease_cm.__exit__(None, None, None))
+    if engine == ENGINE_LOCAL:
+        import atexit
+        from _common import gpu_lease_ctx
+        _lease_cm = gpu_lease_ctx("vlm_signals", min_free_mb=5000, timeout=7200)
+        try:
+            _lease_cm.__enter__()
+        except RuntimeError as e:
+            print(f"[vlm_signals] GPU lease unavailable — aborting: {e}", file=sys.stderr)
+            sys.exit(1)
+        atexit.register(lambda: _lease_cm.__exit__(None, None, None))
 
     dedup_path = contained_path(args.out_dir, "slides_dedup.json")
     slides_dir = contained_path(args.out_dir, "slides")
@@ -647,6 +800,16 @@ def main():
               "re-run dedup_semantic.py.", file=sys.stderr)
         sys.exit(2)
 
+    if engine == ENGINE_NONE:
+        log0 = StageLogger("vlm", args.out_dir,
+                           extra={"total": len(canonical), "engine": engine}) \
+            if StageLogger else None
+        if log0:
+            log0.start()
+        run_without_vlm(args.out_dir, slides, canonical, non_canonical, dedup_path,
+                        slides_dir, out_path, log=log0)
+        return
+
     # Resume support: load prior slides_vlm.json if it exists; slides with
     # populated vlm_signals are skipped (carried forward unchanged).
     resume_done_ids = set()
@@ -656,6 +819,10 @@ def main():
             with open(out_path, "r", encoding="utf-8") as f:
                 prior = json.load(f)
             for ps in prior:
+                # `--vlm-engine none` marks slides vlm_skip too, but "not analysed"
+                # is not "done": a later real engine has to look at them.
+                if ps.get("skip_reason") == SKIP_REASON_NOT_RUN:
+                    continue
                 vs = ps.get("vlm_signals") or {}
                 # "Done" means vlm_signals dict has non-empty content_type OR slide was skipped
                 if (ps.get("vlm_skip") or
@@ -670,7 +837,8 @@ def main():
 
     log = StageLogger("vlm", args.out_dir,
                       extra={"total": len(canonical),
-                             "model": args.model,
+                             "engine": engine,
+                             "model": model,
                              "num_ctx": args.num_ctx,
                              "skip_gate": not args.no_skip_gate}) \
         if StageLogger else None
@@ -679,7 +847,8 @@ def main():
                   inference_timeout=args.inference_timeout)
 
     print(f"Stage D: {len(canonical)} canonical / {len(slides)} total slides "
-          f"-> model={args.model}, num_ctx={args.num_ctx}")
+          f"-> engine={engine} model={model}"
+          + (f", num_ctx={args.num_ctx}" if engine == ENGINE_LOCAL else ""))
     start = time.time()
 
     results = []
@@ -688,6 +857,43 @@ def main():
     n_vlm_success = 0
     n_vlm_failed = 0
     vlm_total_s = 0.0  # cumulative time across all VLM calls for ETA
+
+    # Gate decisions up front, so the ollama check below runs only when some slide
+    # needs a call.
+    gate = {}
+    for s in canonical:
+        if s["slide_id"] in resume_done_ids:
+            continue
+        gate[s["slide_id"]] = ((False, ["skip_gate_disabled"], {})
+                               if args.no_skip_gate else evaluate_skip(s))
+
+    if engine == ENGINE_LOCAL and any(not g[0] for g in gate.values()):
+        why = ollama_preflight(model)
+        if why:
+            print(f"ERROR: Stage D cannot run: {why}.\n"
+                  + NO_VLM_ENGINE_HELP.format(model=model), file=sys.stderr)
+            if log:
+                log.stage_done(success=False, error=f"no_vlm_engine: {why}")
+                log.close()
+            sys.exit(2)
+
+    sampling = {
+        "temperature": args.temperature,
+        "top_p": args.top_p,
+        "top_k": args.top_k,
+        "repeat_penalty": args.repeat_penalty,
+        "num_predict": args.num_predict,
+        "seed": args.seed,
+    }
+
+    def _run_one(s):
+        t0 = time.time()
+        s, status = process_slide(
+            s, slides_dir, model, args.num_ctx,
+            args.connect_timeout, args.inference_timeout,
+            log=log, max_retries=args.max_retries, sampling=sampling,
+            engine=engine)
+        return s, status, time.time() - t0
 
     # Heartbeat thread runs only during the VLM loop (the only slow part).
     hb_ctx = log.heartbeat(interval_s=30.0) if log else _NullCtx()
@@ -703,11 +909,7 @@ def main():
                     print(f"  [resume-skip] up to slide {slide_id} (idx {idx+1})")
                 continue
 
-            should_skip, reasons, metrics = (
-                (False, ["skip_gate_disabled"], {})
-                if args.no_skip_gate
-                else evaluate_skip(s)
-            )
+            should_skip, reasons, metrics = gate[slide_id]
 
             if should_skip:
                 s["vlm_skip"] = True
@@ -732,22 +934,8 @@ def main():
                              reasons=reasons, metrics=metrics)
                 continue
 
-            t = time.time()
             n_vlm_called += 1
-            s, status = process_slide(
-                s, slides_dir, args.model, args.num_ctx,
-                args.connect_timeout, args.inference_timeout,
-                log=log, max_retries=args.max_retries,
-                sampling={
-                    "temperature": args.temperature,
-                    "top_p": args.top_p,
-                    "top_k": args.top_k,
-                    "repeat_penalty": args.repeat_penalty,
-                    "num_predict": args.num_predict,
-                    "seed": args.seed,
-                },
-            )
-            dt = time.time() - t
+            s, status, dt = _run_one(s)
             vlm_total_s += dt
             valid = s["ocr"].get("parse_valid")
             ctypes_list = (s.get("vlm_signals") or {}).get("content_type", []) or []
@@ -859,12 +1047,13 @@ def main():
 
     # Atomic: 20+ minutes of GPU work must not be lost to a truncated write.
     atomic_write_json(out_path, results)
-    from urllib.parse import urlparse
-    _host = (urlparse(OLLAMA_URL).hostname or "").lower()
+    _network = "loopback" if _ollama_on_this_machine() else "remote"
     record_provenance(args.out_dir, "vlm", [out_path], [dedup_path, slides_dir],
-                      tool="vlm_signals.py", engine="ollama", model=args.model,
-                      network="loopback" if _host in ("127.0.0.1", "localhost", "::1") else "remote",
-                      params={"num_ctx": args.num_ctx, "skip_gate": not args.no_skip_gate,
+                      tool="vlm_signals.py", provider="local",
+                      engine="ollama", model=model,
+                      network=_network,
+                      params={"vlm_engine": engine,
+                              "num_ctx": args.num_ctx, "skip_gate": not args.no_skip_gate,
                               "resume": bool(args.resume), "n_canonical": len(canonical),
                               "n_vlm_called": n_vlm_called, "n_vlm_failed": n_vlm_failed,
                               "n_skipped": n_skipped, "n_resumed": len(resume_done_ids)})

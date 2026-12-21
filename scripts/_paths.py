@@ -1,7 +1,4 @@
-"""Vendored from ~/.claude/scripts/_paths.py (2026-08-02) so the skill is
-self-contained; env overrides documented below still apply.
-
-Shared path resolver for Claude Code skill/scheduled scripts.
+"""Shared path resolver for Claude Code skill/scheduled scripts.
 
 Purpose: centralize filesystem roots so the same scripts run on any machine —
 set the env vars below to relocate; with none set, every constant resolves to

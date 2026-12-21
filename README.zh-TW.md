@@ -10,8 +10,9 @@
 **同步 HTML 檢視頁**：影片、逐字稿、總整理在同一頁呈現——影片播到哪，
 對應筆記自動高亮捲動；點筆記上的 `(Vn MM:SS)` 時間戳，影片直接跳到那一刻。
 
-重的階段全部在本機跑：Whisper 轉錄、抽幀、OCR、本地視覺模型判讀投影片語意。
+預設情況下，重的階段全部在本機跑：Whisper 轉錄、抽幀、OCR、本地視覺模型判讀投影片語意。
 LLM 只在最後一步負責寫，而且只能根據前面產生的證據寫。
+例外全部列在[什麼會離開你的電腦](#什麼會離開你的電腦)。
 
 設計目標不是「摘要一支影片」，而是**可回溯**：筆記裡每一句話都應該能指回逐字稿
 的某個時間點，以及當下螢幕上的那張投影片。這裡大部分的機制都是為了讓這條連結
@@ -31,7 +32,7 @@ LLM 只在最後一步負責寫，而且只能根據前面產生的證據寫。
 ## 環境需求
 
 - Windows 11 實測（NVIDIA RTX 3070 Ti 8GB）。Linux/macOS 理論上可行但未測。
-- Python 3.12、`ffmpeg` 與 `ffprobe` 必須在 PATH。
+- Python 3.12（不要用 3.13 以上：OCR 套件 `rapidocr-onnxruntime` 不支援）、`ffmpeg` 與 `ffprobe` 必須在 PATH。
 - **NVIDIA GPU（8GB 以上）是快速路徑，不是硬需求。**沒有的話：
   - **CPU fallback 內建**——轉錄自動降到 CPU int8，開跑前先誠實印出預估時間
     （一小時的課會從幾分鐘變成幾小時）。OCR 快篩階段本來就對 CPU 友善。
@@ -44,6 +45,21 @@ LLM 只在最後一步負責寫，而且只能根據前面產生的證據寫。
     Groq 的 `whisper-large-v3-turbo`（免費層可用；25 MB 上限自動分段），
     回傳格式與本機路徑完全相容。先讀它的 docstring：雲端版對中英混講的
     防崩潰參數全都沒有，而且音訊會離開你的電腦——機密錄音別走這條。
+    `--engine groq` 的行為（不會在你不知道的情況下改走別條路）：
+    - **沒設 `GROQ_API_KEY` 就直接停下**（exit 2），在上傳、解碼之前，並說明去哪拿金鑰；
+      不會改用本機轉錄。
+    - **Groq 呼叫失敗**（網路、額度、請求錯誤）一樣停下並講原因；要退回本機轉錄請明確加
+      `--groq-fallback local`（沒有顯示卡會很慢）。
+    - **結果先存檔、再檢查。**重複偵測器懷疑有崩潰時，逐字稿照 Groq 回傳的內容保留，
+      可疑時段寫進 `transcript.collapses.json` 並印在畫面，請你自己聽那幾段；
+      不會整份丟掉、也不會改在本機重跑。
+  - **沒有 NVIDIA 顯卡、也沒有 ollama**（例如學員的筆電）是支援的設定，只需要一把免費的 Groq 金鑰。
+    `python scripts/route_inputs.py <資料夾> --no-gpu` 會照順序印出整套指令，一路到 HTML 檢視頁：
+    轉錄用 `--engine groq`；投影片那一步用 `vlm_signals.py <out_dir> --vlm-engine none`——
+    不跑任何看圖模型，每張投影片記錄為「未分析」（`skip_reason: vlm_not_run`），筆記只用投影片
+    本身的 OCR／PDF 文字，圖表與示意圖不會有描述。這個選項不會自動啟用；沒加的話，
+    沒有 ollama 的機器會在 Stage D 停下並列出選項。錄音只涵蓋部分投影片時，建投影片用
+    `build_slides_from_pdf.py <out_dir> --audio <錄音檔> --slides-covered 1-6`，其餘頁不會被塞假時間。
   - **轉錄外包給 Gemini**——`scripts/asr_gemini_primary.py` 以 Gemini 為主文字，
     本機 breeze25 只負責時間軸、兼當核對人名數字的第二來源（Gemini 是 LLM，會換人名、
     偶爾和投影片矛盾）。15 段課程片段 Gemini 命中 97–100 % 參考術語，最好的本機模型
@@ -56,20 +72,32 @@ LLM 只在最後一步負責寫，而且只能根據前面產生的證據寫。
       直接寫的 script 與 CI 則被描述為可以。AI agent 啟動的 script 算不算「直接」
       沒有定論。請自行確認最新 FAQ；有疑慮就用 `api`。
     兩條路線音訊都會離開你的電腦——機密錄音別走。設 `LECTURE_LOCAL_ONLY=1`（或
-    `config.yaml` 的 `privacy.local_only: true`），Groq 與 Gemini 路線會在上傳前就結束；
-    任何階段都不會自行從本機退回雲端。
+    `config.yaml` 的 `privacy.local_only: true`），Groq 與 Gemini 路線會在上傳前就結束。
   - **逐字稿從別處來**——MLX Whisper、雲端 STT、創作者字幕、人工逐字稿：
     `scripts/import_transcript.py` 把 SRT、WebVTT 或 whisper 格式的 JSON 轉成管線的
     `transcript.json`（[規格](docs/transcript-contract.md)），Stage 0 直接跳過。
   - **Apple Silicon** 理論上以 CPU 模式可行（faster-whisper 走 CPU、
     ollama 原生支援 macOS），或用上面的方式匯入 MLX Whisper 的輸出——合理但未實測；
     GPU 預檢目前沒有 Apple Silicon 的資源設定。歡迎回報。
-- 選配：ollama + `minicpm-v:8b`（Stage D）、獨立 venv 的 Surya（高品質 OCR）、
-  pandoc（網頁／PDF 匯出）。
+- 選配：ollama + `minicpm-v:8b`（Stage D）、獨立 venv 的 Surya（高品質 OCR）。
+- 要產出 HTML 檢視頁或 PDF 就需要 `pandoc`；之前的階段不需要。
 - 8GB 顯卡上 GPU 階段必須序列化：Whisper 和 VLM 不能同時跑，抽幀也不能和轉錄
   搶卡。轉錄直接用預設值（只給 `--lang`）：n=15 實測 `--beam-size 10` 召回率反而下降、
   時間 1.7 倍；加大 beam／batch 只用在防崩潰重跑。
-- **費用：**Stage A–E 在本機跑，只花電費。最後寫筆記的 Stage F 會透過你自己的 agent 或 API 用到 LLM。雲端轉錄（Groq、Gemini）是選用，費用記在你的 key，音訊會離開你的電腦。
+- **費用：**照預設值，Stage 0–E 在本機跑，只花電費。最後寫筆記的 Stage F 會透過你自己的 agent 或 API 用到 LLM。雲端轉錄（Groq、Gemini）是選用，費用記在你的 key。
+
+## 什麼會離開你的電腦
+
+| 內容 | 什麼時候 | 送到哪 | 預設 |
+|---|---|---|---|
+| 音訊；有給 `--initial-prompt`／`--initial-prompt-file` 的話，那段文字也會送 | `transcribe_video.py --engine groq`／`groq_asr.py` | Groq | 不送 |
+| 音訊 | `gemini_asr.py`／`asr_gemini_primary.py` | Google | 不送 |
+| 投影片圖片 | Stage D 的 `OLLAMA_URL` 指到別台主機，或選了 ollama 代管的 `-cloud` 模型 | 那台主機／ollama | 不送：用本機 ollama，或加 `--vlm-engine none` 不跑模型 |
+| 逐字稿、投影片文字、它打開來看的投影片圖 | Stage F 寫筆記 | 你的 agent 所用的 LLM | **會送**，除非那個 LLM 在本機 |
+
+設 `LECTURE_LOCAL_ONLY=1`（或 `config.yaml` 的 `privacy.local_only: true`），前三項會在送出前停下。
+它擋不了 Stage F：那是你的 agent，不是這裡的腳本。任何階段都不會自行從本機退回雲端。
+安裝套件與下載模型會連網，但不會送出你的教材。
 
 ## 快速開始
 
@@ -230,7 +258,7 @@ OCR 兩階段（RapidOCR 快篩 → Surya 精讀）、本地 VLM 判讀投影片
 - 沒有 GPU 也能跑，但很慢（一堂課要數小時）。
 - 8 GB 顯卡上 GPU 階段要一個一個跑（Whisper 與 VLM 不能同時）。
 - 逐字稿不會被自動修正，只標記可疑字詞；人名與數字仍要人工核對。
-- 雲端轉錄（Groq、Gemini）會把音訊送出電腦，只適合非機密錄音；任何階段都不會自行從本機退回雲端。
+- 雲端轉錄（Groq、Gemini）只適合非機密錄音：音訊會[離開你的電腦](#什麼會離開你的電腦)。
 - 預設值仍看得出出身（中文 Zoom UI 字典、繁中筆記標題、偏醫學字表），這些是 config 不是 code。
 
 ## 要先知道的設計

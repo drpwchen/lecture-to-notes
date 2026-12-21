@@ -78,6 +78,9 @@ import subprocess
 import sys
 import time
 
+# Written next to transcript.json when the Groq result has suspected collapse ranges.
+COLLAPSES_NAME = "transcript.collapses.json"
+
 # Written by the decode child after stage_done; read + removed by _run_parent.
 HANDOFF_NAME = ".transcribe_handoff.json"
 # CTranslate2 objects parked so they are never destructed in-process.
@@ -459,9 +462,18 @@ def main() -> int:
                              "cuda = never fall back, fail loudly.")
     parser.add_argument("--engine", choices=["local", "groq"], default="local",
                         help="local = faster-whisper on GPU (default). groq = cloud "
-                             "Whisper (frees the GPU); auto-falls-back to local on "
-                             "failure OR token-collapse. NON-PHI audio only — Groq DPA "
-                             "is opaque (see SKILL.md red line).")
+                             "Whisper (frees the GPU; needs GROQ_API_KEY — without "
+                             "one the run STOPS, it never silently transcribes "
+                             "locally instead). A suspected collapse in Groq's result "
+                             "is kept and flagged (transcript.collapses.json), not "
+                             "redone locally. NON-PHI audio only — Groq DPA is opaque "
+                             "(see SKILL.md red line).")
+    parser.add_argument("--groq-fallback", choices=["none", "local"], default="none",
+                        help="What --engine groq does when the Groq call itself FAILS "
+                             "(network, 429, 5xx, 400). none (default) = stop and say "
+                             "why. local = fall back to faster-whisper on this machine "
+                             "(10-20x slower on CPU; opt in only if you have a GPU or "
+                             "can wait). A missing API key always stops, either way.")
     parser.add_argument("--retry-timeout", type=int, default=None,
                         help="Timeout (s) for the auto collapse-retry child process "
                              "(default: max(3600, 2x media duration))")
@@ -503,6 +515,14 @@ def main() -> int:
     # Local-only mode fails closed before anything is uploaded.
     if args.engine == "groq":
         require_network_allowed("send audio to Groq (--engine groq)")
+        if not args.decode_only:
+            # Fail BEFORE spawning the decode child: with no key the old code
+            # caught the error, fell back to local faster-whisper and (on a
+            # machine without CUDA) died later with an unrelated message.
+            from groq_asr import KEY_MISSING_MESSAGE, has_groq_key
+            if not has_groq_key():
+                print(KEY_MISSING_MESSAGE, file=sys.stderr)
+                return 2
 
     # ffmpeg/ffprobe are needed before anything expensive happens; discovering
     # they are missing after a model load (or not at all, as a bare
@@ -533,7 +553,12 @@ def main() -> int:
               file=sys.stderr)
     # Aliases live in config.yaml; this exits 2 with a fix-it message when an
     # alias points at a model directory that is not on this machine.
-    model_ref = resolve_model(args.model, cfg)
+    if args.engine == "groq" and args.groq_fallback != "local":
+        # Nothing local will load, so a local-model alias (the default breeze25
+        # points at a directory only the author has) must not abort a Groq run.
+        model_ref = args.model
+    else:
+        model_ref = resolve_model(args.model, cfg)
 
     initial_prompt = args.initial_prompt
     if args.initial_prompt_file:
@@ -580,16 +605,25 @@ def main() -> int:
         return round(p, 3) if p is not None else None
 
     # ---- Groq cloud path (frees the local GPU) ----
-    # Try Groq first when requested. Verify with the same collapse detector used
-    # for local output; on collapse OR any Groq failure, fall through to the local
-    # faster-whisper path below. Groq has no anti-collapse knobs, so this guard
-    # is load-bearing for bilingual/code-switched audio.
+    # Contract (2026-12-09):
+    #   * no key              -> stopped in main() before this child exists.
+    #   * Groq call fails     -> stop with the reason (exit 2), unless the caller
+    #                            opted in with --groq-fallback local.
+    #   * Groq result arrives -> written to transcript.json/.txt IMMEDIATELY, then
+    #                            checked. A suspected collapse (detect_collapses)
+    #                            is FLAGGED in transcript.collapses.json and stderr
+    #                            and the result is kept. The old behaviour threw the
+    #                            whole upload away and redid it on this machine,
+    #                            which on a no-GPU laptop meant a multi-hour CPU
+    #                            run (and, before this contract, a crash).
+    #   * zero segments       -> failure (exit 3), like the local path.
+    # Groq has no anti-collapse knobs, so the detector stays load-bearing for
+    # bilingual/code-switched audio — as a flag the reader sees, not a trapdoor.
     # groq_asr._lang_for_groq maps this pipeline's vocabulary to what the API
     # accepts: bilingual -> "zh", auto -> None (omit, let it detect); zh/en and
     # any other ISO-639-1 code pass through untouched.
-    # attempt > 0 means an earlier child already fell back to local and OOMed:
-    # Groq was tried (and rejected) then, so a relaunch goes straight to local
-    # instead of paying for the same API call again.
+    # attempt > 0 only happens after a local OOM relaunch (--groq-fallback local):
+    # Groq was tried and failed then, so do not pay for the same call again.
     if args.engine == "groq" and args.attempt > 0:
         log.emit("groq_skipped", status="running", attempt=args.attempt,
                  reason="OOM relaunch — groq already tried by attempt 0")
@@ -597,39 +631,86 @@ def main() -> int:
         gres: list | None = None
         try:
             from groq_asr import transcribe_groq
-            from retranscribe_segment import detect_collapses
 
             log.emit("groq_transcribe", status="running")
             gres = transcribe_groq(media_path, language=args.lang,
                                    prompt=initial_prompt, work_dir=output_dir)
-            collapses = detect_collapses(gres) if gres else [("", "", "empty")]
-            if collapses:
-                log.emit("groq_collapse_fallback", status="running",
-                         n_collapses=len(collapses), n_segments=len(gres or []))
-                print(f"[transcribe] groq result has {len(collapses)} collapse "
-                      f"range(s) → falling back to local faster-whisper",
-                      file=sys.stderr)
-                gres = None
-        except Exception as e:  # noqa: BLE001 — any Groq failure → local fallback
+        except Exception as e:  # noqa: BLE001 — classified just below
             gres = None
+            log.emit("groq_failed", status="error", error=str(e)[:200])
+            from groq_asr import GroqKeyMissing
+            if isinstance(e, GroqKeyMissing) or args.groq_fallback != "local":
+                print(f"ERROR: Groq transcription failed: {e}", file=sys.stderr)
+                if not isinstance(e, GroqKeyMissing):
+                    print("[transcribe] stopping: no fallback to this machine was "
+                          "requested. Re-run to retry, or add --groq-fallback local "
+                          "(slow without a GPU) / drop --engine groq.",
+                          file=sys.stderr)
+                log.stage_done(success=False, error=f"groq failed: {str(e)[:300]}")
+                log.close()
+                return 2
             log.emit("groq_fallback", status="running", error=str(e)[:200])
-            print(f"[transcribe] groq failed ({e}) → falling back to local "
-                  f"faster-whisper", file=sys.stderr)
+            print(f"[transcribe] groq failed ({e}) → --groq-fallback local: "
+                  f"falling back to local faster-whisper", file=sys.stderr)
 
-        # Finalizing lives OUTSIDE that try: once a good Groq transcript is on
-        # disk, a later error (a bad runs.jsonl write, say) must not send us
-        # down the local path to overwrite it.
+        if gres is not None and not gres:
+            msg = (f"ERROR: Groq returned 0 segments for {media_path}. Likely "
+                   f"causes: wrong --lang (ran {args.lang!r}) or a silent / "
+                   "music-only recording.")
+            print(msg, file=sys.stderr)
+            log.stage_done(success=False, n_segments=0, error="groq 0 segments",
+                           lang=args.lang)
+            log.close()
+            return 3
+
+        # Finalizing lives OUTSIDE that try: once a Groq transcript is on disk, a
+        # later error (a bad runs.jsonl write, say) must not send us down the
+        # local path to overwrite it. Save FIRST, inspect second.
         if gres:
             atomic_write_json(transcript_json, gres)
             write_transcript_lines(gres, transcript_txt)
+            collapses = []
+            try:
+                from retranscribe_segment import detect_collapses
+                collapses = detect_collapses(gres)
+            except Exception as e:  # noqa: BLE001 — a detector bug must not eat the result
+                log.emit("groq_collapse_check_failed", status="error",
+                         error=str(e)[:200])
+                print(f"[transcribe] collapse check failed ({e}); transcript kept "
+                      "unchecked", file=sys.stderr)
+            collapses_path = contained_path(output_dir, COLLAPSES_NAME)
+            if collapses:
+                flags = [{"start": round(float(a), 2), "end": round(float(b), 2),
+                          "reason": r} for a, b, r in collapses]
+                atomic_write_json(collapses_path, {
+                    "engine": "groq", "n_segments": len(gres),
+                    "note": "Suspected repeated-text / token-collapse ranges in the "
+                            "Groq transcript. The transcript was KEPT as returned; "
+                            "check these time ranges by ear.",
+                    "ranges": flags})
+                log.emit("groq_collapse_flagged", status="running",
+                         n_collapses=len(collapses), n_segments=len(gres))
+                print(f"[transcribe] WARNING: groq result has {len(collapses)} "
+                      f"suspected collapse range(s); transcript KEPT, ranges listed "
+                      f"in {collapses_path}", file=sys.stderr)
+                for a, b, r in collapses:
+                    print(f"  [{fmt_hms(a)}-{fmt_hms(b)}] {r}", file=sys.stderr)
+            else:
+                # A rerun that came back clean must not leave an old flag file.
+                try:
+                    os.remove(collapses_path)
+                except OSError:
+                    pass
             wall_s = time.time() - wall_start
             log.stage_done(success=True, n_segments=len(gres),
                            engine="groq", whisper_model="whisper-large-v3-turbo",
+                           n_collapse_ranges=len(collapses),
                            total_wall_s=round(wall_s, 1))
             _record_provenance(output_dir, media_path, engine="groq", provider="groq",
                                network="internet", model="whisper-large-v3-turbo",
                                params={"lang": args.lang, "n_segments": len(gres),
-                                       "initial_prompt": bool(initial_prompt)})
+                                       "initial_prompt": bool(initial_prompt),
+                                       "n_collapse_ranges": len(collapses)})
             if append_run_summary is not None:
                 try:
                     append_run_summary(output_dir, {
@@ -642,6 +723,7 @@ def main() -> int:
                         "lang": args.lang,
                         "engine": "groq",
                         "whisper_model": "whisper-large-v3-turbo",
+                        "n_collapse_ranges": len(collapses),
                         "success": True,
                         "pipeline_version": git_hash() if git_hash else "unknown",
                     })
@@ -649,11 +731,15 @@ def main() -> int:
                     log.emit("runs_jsonl_write_failed", status="error", error=str(e))
             # Same contract as the local path: written after stage_done +
             # runs.jsonl. Without it _run_parent reads "no handoff" as a failed
-            # child and exits 1 on a finished transcript.
+            # child and exits 1 on a finished transcript. "engine" tells the
+            # parent NOT to start a local collapse retry on this transcript
+            # (a stale audio.wav from an earlier run would otherwise trigger it).
             atomic_write_json(handoff_path, {
                 "n_segments": len(gres),
                 "device_cpu": False,
                 "duration_s": duration_s,
+                "engine": "groq",
+                "n_collapse_ranges": len(collapses),
             })
             log.close()
             return 0
@@ -1048,8 +1134,17 @@ def _run_parent(args, output_dir, audio_path, transcript_json, handoff_path,
         print(f"[transcribe] cannot re-read {transcript_json}: {e}",
               file=sys.stderr)
         results = []
+    if handoff.get("engine") == "groq":
+        # The Groq transcript was already checked (and any suspect ranges flagged
+        # in transcript.collapses.json) by the child. Never start a LOCAL retry
+        # here — even if a stale audio.wav is lying around from an earlier run.
+        print("[transcribe] groq transcript: local collapse retry skipped"
+              + (f" ({handoff.get('n_collapse_ranges')} range(s) flagged in "
+                 f"{COLLAPSES_NAME})" if handoff.get("n_collapse_ranges") else ""),
+              file=sys.stderr)
+        return 0
     if not results or not os.path.isfile(audio_path):
-        # Groq path (no local audio) or nothing to check.
+        # Nothing to check.
         print("[transcribe] collapse retry skipped (no transcript or no audio)",
               file=sys.stderr)
         return 0

@@ -11,9 +11,10 @@ and into a **synced HTML viewer** where the video, the timestamped transcript,
 and the curated summary sit on one page: the video highlights the matching note
 as it plays, and clicking any note timestamp seeks the video.
 
-Every expensive stage runs **locally**: Whisper ASR on your GPU, frame
+By default every expensive stage runs **locally**: Whisper ASR on your GPU, frame
 extraction, OCR, and a local vision model for slide semantics. An LLM is used
 only at the end, to write prose from evidence the pipeline already assembled.
+[What leaves your computer](#what-leaves-your-computer) lists every exception.
 
 The design goal is not "summarize a video". It is **traceability**: every claim
 in the finished note should be attachable to a moment in the transcript and to
@@ -38,17 +39,33 @@ verifying, and the video is one click away from both.
 ## Requirements
 
 - **Tested on Windows 11** with an NVIDIA RTX 3070 Ti (8 GB). Linux and macOS are untested.
-- **Python 3.12** and **`ffmpeg` / `ffprobe` on PATH** (not optional).
+- **Python 3.12** (not 3.13+: the OCR package `rapidocr-onnxruntime` does not support it) and **`ffmpeg` / `ffprobe` on PATH** (not optional).
 - **An NVIDIA GPU (8 GB+) is the fast path, not a requirement.** Without one, transcription falls back to CPU
-  automatically and prints an ETA first; a 60-minute lecture then takes hours instead of minutes.
+  automatically and prints an ETA first; a 60-minute lecture then takes hours instead of minutes. With a free
+  Groq key, `--engine groq` transcribes in the cloud instead, and `--vlm-engine none` skips the slide-vision
+  model when you have no ollama. `python scripts/route_inputs.py <folder> --no-gpu` prints the whole command
+  list for such a machine ([details](docs/requirements.md)).
 - **Optional:** [ollama](https://ollama.com) with `minicpm-v:8b` (Stage D slide semantics), a separate venv with
-  [Surya](https://github.com/VikParuchuri/surya) for OCR, `pandoc` for web/PDF export.
-- **Cost:** Stages A-E run locally and cost nothing beyond electricity. The final note-writing step (Stage F)
-  uses an LLM through your own agent or API. Hosted ASR (Groq, Gemini) is opt-in, billed to your key, and sends
-  audio off your machine.
+  [Surya](https://github.com/VikParuchuri/surya) for OCR.
+- **`pandoc`** is needed for the HTML viewer and PDF export; the stages before that run without it.
+- **Cost:** with the defaults, Stages 0–E run locally and cost nothing beyond electricity. The final note-writing
+  step (Stage F) uses an LLM through your own agent or API. Hosted ASR (Groq, Gemini) is opt-in and billed to your key.
 
 Small GPUs, hosted-ASR offload, importing an external transcript and Apple Silicon: see
 [docs/requirements.md](docs/requirements.md).
+
+## What leaves your computer
+
+| What | When | Where it goes | Default |
+|---|---|---|---|
+| Audio, plus the text of `--initial-prompt` / `--initial-prompt-file` if you give one | `transcribe_video.py --engine groq` / `groq_asr.py` | Groq | off |
+| Audio | `gemini_asr.py` / `asr_gemini_primary.py` | Google | off |
+| Slide images | Stage D with `OLLAMA_URL` set to another host, or one of ollama's hosted `-cloud` models | that server / ollama | off: ollama on this machine, or no model with `--vlm-engine none` |
+| Transcript, slide text, any slide image it opens | Stage F, writing the note | the LLM your agent runs on | **yes**, unless that LLM is local |
+
+`LECTURE_LOCAL_ONLY=1` (or `privacy.local_only: true` in `config.yaml`) makes the first three stop before
+anything is sent. It cannot stop Stage F, which is your agent, not a script here. No stage falls back from local
+to cloud by itself. Installing packages and downloading models uses the network but sends none of your material.
 
 ## Quickstart
 
@@ -310,8 +327,8 @@ keys, and which script checks what afterwards.
 - Without a GPU, transcription runs but is slow (hours per lecture).
 - On an 8 GB card, GPU stages must run one at a time (Whisper and the VLM cannot overlap).
 - The transcript is never auto-corrected; suspect tokens are only flagged, so names and numbers still need a human check.
-- Hosted ASR (Groq, Gemini) sends audio off your machine and is for non-confidential recordings only; no stage
-  falls back from local to cloud by itself.
+- Hosted ASR (Groq, Gemini) is for non-confidential recordings only: the audio
+  [leaves your computer](#what-leaves-your-computer).
 - Defaults still show their origin (Mandarin Zoom UI dedup list, Traditional Chinese note headings, medical word lists).
   They are config, not code.
 

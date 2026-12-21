@@ -23,6 +23,16 @@ _spec.loader.exec_module(S)
     r"\\nas\home\x",
     r"C:\Users\someone\x.mp4",
     "//nas/home/x",
+    'sys.path.insert(0, "~/.claude/scripts")',
+    "from claude_api import client",
+    "GEMINI_API_KEY_SOMEONE is not set",
+    "Pilot on 2031 春季年會 session B",
+    "Pilot on the 2031 Spring Annual Meeting",
+    "keep the result (C123)",
+    "timestamps. C123 item 4.",
+    "see r3001-07 for the report",
+    "### Changed (pending the owner's decision before this ships)",
+    "sync: drift - NOT reviewed for publication",
 ])
 def test_leaks_are_caught(text):
     assert S.leak_scan("f.py", text.encode())
@@ -33,6 +43,10 @@ def test_leaks_are_caught(text):
     "subprocess.run(['wsl.exe', '-d', 'Ubuntu'])",
     'timeout 900 $HOME/.local/bin/agy -p "x"',
     "return f'/mnt/{p[0].lower()}{p[2:]}'",
+    "set `GEMINI_API_KEY` or `GROQ_API_KEY` first",
+    "on the 2024-05 Conference-Y batch",
+    "the C5-C6 level, C7 root",
+    "claims naming ownership first; the owner of a segment",
 ])
 def test_generic_text_passes(text):
     assert S.leak_scan("f.py", text.encode()) == []
@@ -48,4 +62,30 @@ def test_current_tree_is_clean():
     hits = []
     for src, dst, fn in S.collect(Path(skill)):
         hits += S.leak_scan(dst.relative_to(S.REPO).as_posix(), S.render(src, fn), deny)
+    assert hits == []
+
+
+def test_edits_abort_when_upstream_changes_shape():
+    E = S.public_edits
+    with pytest.raises(E.EditError):
+        E.apply([E.swap("gone", "x")])("text without it")
+    with pytest.raises(E.EditError):
+        E.apply([E.swap("twice", "x")])("twice twice")
+    with pytest.raises(E.EditError):
+        E.apply([E.cut("start", "end")])("start but nothing after")
+    with pytest.raises(E.EditError):
+        E.apply([])("import claude" + "_api")      # a trace the edits missed
+
+
+def test_removed_engine_leaves_no_trace_in_code_or_docs():
+    """What the documents say leaves the computer must match the program: the public
+    edition has no hosted slide-vision engine, so nothing may mention one."""
+    from pathlib import Path
+    root = Path(S.REPO)
+    files = [root / f for f in ("README.md", "README.zh-TW.md", "SECURITY.md", "SKILL.md",
+                                "config.example.yaml")]
+    for d in ("docs", "reference", "scripts"):
+        files += [p for p in (root / d).rglob("*") if p.suffix in (".md", ".py", ".js")]
+    hits = [f"{p.relative_to(root)}: {m.group(0)}" for p in files
+            for m in S.public_edits.FORBIDDEN.finditer(p.read_text(encoding="utf-8"))]
     assert hits == []

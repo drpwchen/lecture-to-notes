@@ -33,3 +33,16 @@ def test_version_is_the_latest_changelog_release():
     with open(os.path.join(REPO, "CHANGELOG.md"), encoding="utf-8") as fh:
         m = re.search(r"^## \[(\d+\.\d+\.\d+)\]", fh.read(), re.M)
     assert m and _pyproject()["version"] == m.group(1)
+
+
+def test_log_version_is_the_package_version():
+    """Logs carry scripts/_log.py's version; a zip download has no git to ask."""
+    with open(os.path.join(REPO, "scripts", "_log.py"), encoding="utf-8") as fh:
+        m = re.search(r"^__version__ = [\"'](\d+\.\d+\.\d+)[\"']", fh.read(), re.M)
+    assert m and m.group(1) == _pyproject()["version"]
+
+
+def test_av_is_capped_below_19():
+    """faster-whisper 1.2.1 calls av.open(metadata_errors=...), which av 19 removed:
+    a fresh `pip install -r requirements.txt` otherwise fails to decode any audio."""
+    assert "av<19" in _reqs("requirements.txt")

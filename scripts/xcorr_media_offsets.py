@@ -7,7 +7,7 @@ r"""Locate each clip inside its source recording by cross-correlating transcript
         [--index media_index.json] [--n 6] [--bin 5] [--min-votes 40]
 
 Why this exists: wall-clock anchors derived from what the speaker SAID ("we'll
-break for 10 minutes") are unreliable — on the IMPS 2026-07 workshop one
+break for 10 minutes") are unreliable — on the 2026-07 workshop one
 recording's assumed start was 44 min off, which silently mis-assigned every clip
 to the wrong course segment. Transcript-to-transcript cross-correlation replaces
 the guess with a measurement: shared N-grams vote on (recording_time − clip_time)

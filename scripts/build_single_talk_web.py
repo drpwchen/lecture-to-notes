@@ -2,7 +2,7 @@
 """Assemble a SINGLE-talk lecture dir into the layout export_web.py expects.
 
     python build_single_talk_web.py <lecture_dir> --plan plan.json
-        [--video FILE] [--name NAME] [--date DATE] [--course-type TYPE]
+        [--video FILE (or the audio recording)] [--name NAME] [--date DATE] [--course-type TYPE]
         [--hub-slug SLUG] [--force] [--export]
 
 export_web.py was written for multi-talk workshop folders, but a single talk
@@ -51,6 +51,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -129,6 +130,36 @@ def pick_video(course, arg):
     return os.path.join(course, vids[0])
 
 
+def bring_into_course(course, src):
+    """The export looks for the recording inside the lecture dir, and later moves it into
+    its media folder. A recording that lives elsewhere is therefore given a second name
+    in here (hard link; a copy when the volume does not allow it) and the original is
+    never touched. Returns the base name."""
+    name = os.path.basename(src)
+    if os.path.dirname(os.path.abspath(src)) == course:
+        return name
+    man = os.path.join(course, "_raw", "manifest.json")
+    if os.path.isfile(man):     # a re-run: the export may have moved it already
+        with open(man, encoding="utf-8") as fh:
+            clips = json.load(fh).get("clips") or []
+        for c in clips:
+            rel = str(c.get("src") or "")
+            if (os.path.basename(rel.replace("\\", "/")) == name
+                    and os.path.isfile(contained_path(course, rel, what="manifest clip"))):
+                return name
+    dst = contained_path(course, name)
+    if os.path.exists(dst):
+        if os.path.samefile(src, dst) or os.path.getsize(src) == os.path.getsize(dst):
+            return name
+        raise SystemExit(f"ERROR: {dst} already exists and is a different file than {src}")
+    try:
+        os.link(src, dst)
+    except OSError:
+        shutil.copy2(src, dst)
+    print(f"  linked   {name}  (from {os.path.dirname(os.path.abspath(src))}; original untouched)")
+    return name
+
+
 def slice_l2(transcript, start, end):
     """Transcript entries in [start,end) -> bullets grouped in 30 s buckets."""
     buckets = {}
@@ -163,7 +194,8 @@ def main():
     ap.add_argument("--plan", required=True,
                     help="JSON list of segments: seg/start/end/slug/title_zh[/region/type]")
     ap.add_argument("--video", default=None,
-                    help="the talk's video (default: the single video file in the dir)")
+                    help="the talk's video or audio recording, anywhere on disk "
+                         "(default: the single video file in the dir)")
     ap.add_argument("--name", default=None, help="course title (default: dir name)")
     ap.add_argument("--date", default=None, help="course date, shown in the HUB")
     ap.add_argument("--course-type", default=None,
@@ -188,7 +220,7 @@ def main():
     rows = load_plan(A.plan)
     safe_basename(A.hub_slug, what="--hub-slug")
     video = pick_video(course, A.video)
-    vbase = os.path.basename(video)
+    vbase = bring_into_course(course, os.path.abspath(video))
     name = A.name or os.path.basename(course)
     os.chdir(course)
 

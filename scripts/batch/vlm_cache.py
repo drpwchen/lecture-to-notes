@@ -2,8 +2,8 @@
 """vlm_cache.py — reuse prior VLM signals across a full re-cut via dhash.
 
 The full-batch re-cut at a finer sampling interval re-extracts frames, but most
-slide *content* is unchanged. Re-classifying every frame with the VLM (Haiku,
-billed) is wasteful. This maps a stable content dhash -> prior vlm_signals so an
+slide *content* is unchanged. Re-classifying every frame with the VLM is
+wasteful. This maps a stable content dhash -> prior vlm_signals so an
 unchanged frame is reused for free; only genuinely new frames (page-turn
 in-betweens, the needle-entry moment, etc.) fall through to the VLM.
 
@@ -23,6 +23,13 @@ Two subcommands:
       Prints reuse rate. The orchestrator then VLM-reads only the pending frames,
       concatenates its results with cache_out.json into haiku_out.json, and runs
       haiku_apply.
+
+Engine/model key: every cache entry carries ``engine`` + ``model`` (read from the
+slide's ``ocr.vlm_engine`` / ``ocr.vlm_model``; slides written before that field existed
+are ``unknown``), and ``build`` dedups on (dhash, engine, model) — so readings of the
+same frame by two models are two entries, never one overwriting the other.
+``apply`` / ``seed`` take optional ``--engine X`` / ``--model Y`` to reuse only
+entries from that engine/model (no flag = any entry, the old behaviour).
 """
 import json
 import sys
@@ -97,6 +104,44 @@ def dhash_of(img_path):
         return imagehash.dhash(im.convert("RGB"), hash_size=8)
 
 
+def entry_key(dh, engine, model):
+    """Cache identity: the same frame read by two engines/models = two entries."""
+    return (str(dh), engine or "unknown", model or "unknown")
+
+
+def slide_engine_model(s):
+    ocr = (s.get("ocr") or {}) if isinstance(s, dict) else {}
+    return ocr.get("vlm_engine") or "unknown", ocr.get("vlm_model") or "unknown"
+
+
+def _opt(argv, flag):
+    return argv[argv.index(flag) + 1] if flag in argv else None
+
+
+def _positional(argv, value_flags):
+    """First non-flag argument that is not the value of one of value_flags."""
+    skip = set()
+    for f in value_flags:
+        if f in argv:
+            skip.add(argv.index(f) + 1)
+    return [a for i, a in enumerate(argv) if not a.startswith("-") and i not in skip][0]
+
+
+def load_cache(cache_path, engine=None, model=None):
+    """[(imagehash, signals)] filtered by engine/model when given."""
+    cache = json.load(open(cache_path, encoding="utf-8"))
+    out = []
+    for c in cache:
+        if engine and (c.get("engine") or "unknown") != engine:
+            continue
+        if model and (c.get("model") or "unknown") != model:
+            continue
+        h = _to_hash(c["dhash"])
+        if h is not None:
+            out.append((h, c["signals"]))
+    return out
+
+
 def _to_hash(hexstr):
     try:
         return imagehash.hex_to_hash(hexstr)
@@ -105,10 +150,8 @@ def _to_hash(hexstr):
 
 
 def cmd_build(argv):
-    out = "cache.json"
-    if "-o" in argv:
-        out = argv[argv.index("-o") + 1]
-    wd = Path([a for a in argv if not a.startswith("-") and a != out][0])
+    out = _opt(argv, "-o") or "cache.json"
+    wd = Path(_positional(argv, ["-o"]))
 
     seen = set()
     cache = []
@@ -133,13 +176,15 @@ def cmd_build(argv):
                 src = clipdir / "slides" / fn
                 if src.exists():
                     dh = str(dhash_of(src))
-            if not dh or dh in seen:
+            eng, mdl = slide_engine_model(s)
+            key = entry_key(dh, eng, mdl)
+            if not dh or key in seen:
                 continue
-            seen.add(dh)
+            seen.add(key)
             if isinstance(sig, dict) and sig.get("visible_labels"):
                 sig = dict(sig)
                 sig["visible_labels"] = clean_labels(sig["visible_labels"])
-            cache.append({"dhash": dh, "signals": sig})
+            cache.append({"dhash": dh, "engine": eng, "model": mdl, "signals": sig})
     Path(out).write_text(json.dumps(cache, ensure_ascii=False, indent=2),
                          encoding="utf-8")
     print(f"cache built: {len(cache)} unique frames from {n_clips} clip(s) -> {out}")
@@ -147,15 +192,9 @@ def cmd_build(argv):
 
 def cmd_apply(argv):
     cache_path = argv[argv.index("--cache") + 1]
-    threshold = 6
-    if "--threshold" in argv:
-        threshold = int(argv[argv.index("--threshold") + 1])
-    wd = Path([a for a in argv if not a.startswith("-")
-               and a not in (cache_path, str(threshold))][0])
-
-    cache = json.load(open(cache_path, encoding="utf-8"))
-    cache_h = [( _to_hash(c["dhash"]), c["signals"]) for c in cache]
-    cache_h = [(h, s) for h, s in cache_h if h is not None]
+    threshold = int(_opt(argv, "--threshold") or 6)
+    wd = Path(_positional(argv, ["--cache", "--threshold", "--engine", "--model"]))
+    cache_h = load_cache(cache_path, _opt(argv, "--engine"), _opt(argv, "--model"))
 
     hd = wd / "_haiku"
     manifest = json.load(open(hd / "manifest.json", encoding="utf-8"))
@@ -231,17 +270,12 @@ def cmd_seed(argv):
     unattended overnight on ~90%-covered signals.
 
       vlm_cache.py seed <clip_dir> --cache cache.json [--threshold 6]
+                        [--engine local] [--model <id>]
     """
     cache_path = argv[argv.index("--cache") + 1]
-    threshold = 6
-    if "--threshold" in argv:
-        threshold = int(argv[argv.index("--threshold") + 1])
-    clip = Path([a for a in argv if not a.startswith("-")
-                 and a not in (cache_path, str(threshold))][0])
-
-    cache = json.load(open(cache_path, encoding="utf-8"))
-    cache_h = [(_to_hash(c["dhash"]), c["signals"]) for c in cache]
-    cache_h = [(h, s) for h, s in cache_h if h is not None]
+    threshold = int(_opt(argv, "--threshold") or 6)
+    clip = Path(_positional(argv, ["--cache", "--threshold", "--engine", "--model"]))
+    cache_h = load_cache(cache_path, _opt(argv, "--engine"), _opt(argv, "--model"))
 
     dedup = json.load(open(clip / "slides_dedup.json", encoding="utf-8"))
     fdp = clip / "frame_dhash.json"

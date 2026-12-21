@@ -26,7 +26,10 @@ page is the map; detail lives in `reference/`, one topic per file.
    hallucinate Chinese from accented English and the transcript is unusable.
 2. ==Never skip Stage D (VLM) or Stage E (grounding)== for speed or for a
    deadline. ==The user has not set a deadline; do not invent one.== If a stage
-   really is too slow (>2 h ETA), report the ETA and ask.
+   really is too slow (>2 h ETA), report the ETA and ask. The one sanctioned way
+   past Stage D is `--vlm-engine none` on a machine without
+   ollama: explicit, announced, recorded (`skip_reason=vlm_not_run`), OCR/PDF text
+   only — never chosen silently.
 3. ==Never auto-correct the transcript.== Flag suspects, let synthesis resolve
    them. Both auto-correction passes ever built were measured and retired — see
    `reference/decisions.md#asr-auto-correction`. Do not add an auto-apply mode.
@@ -60,8 +63,13 @@ page is the map; detail lives in `reference/`, one topic per file.
 10. ==🚫 PHI red line==: if the recording contains patient-identifiable content
    (case discussion, ward rounds, named patients), transcribe LOCAL ONLY — drop
    `--engine groq`. When unsure, ask; default to local. `LECTURE_LOCAL_ONLY=1`
-   (or config `privacy.local_only: true`) makes the Groq and Gemini routes exit 2
-   before uploading anything.
+   (or config `privacy.local_only: true`) makes every route that would send audio or
+   slide images out — Groq, Gemini, an ollama on another host, ollama's hosted
+   `-cloud` models — exit 2 before uploading anything. Stage D's default engine is
+   ollama on this machine, so slide images stay here unless you change that. ==Stage F
+   is different==: the agent writing the note reads the transcript, the slide text and
+   any slide image it opens, so all of that goes to whichever LLM runs the agent, and
+   this switch does not stop it.
 
 ## Input types and routing
 
@@ -70,13 +78,17 @@ prints the ordered commands plus the questions a human must answer. It is
 plan-only: it never runs anything and never writes a file.
 
 ```bash
-python <skill-dir>/scripts/route_inputs.py <material_dir> [--recursive] [--out-dir DIR] [--json]
+python <skill-dir>/scripts/route_inputs.py <material_dir> [--recursive] [--out-dir DIR] [--no-gpu] [--json]
 ```
+`--no-gpu` = a computer without an NVIDIA card: Groq transcription (audio is uploaded;
+needs `GROQ_API_KEY`) and `--vlm-engine none`. The printed commands run in order down to
+the HTML viewer; the only blanks are the language and the two steps Claude writes itself.
+
 
 | What is in the folder | Slide source | Route |
 |---|---|---|
 | Video, no deck | frames from the video | Path A — Steps 5–7 |
-| Audio/video **+ PDF deck** (==preferred==) | PDF text + page renders | Path B — `build_slides_from_pdf.py` |
+| Audio/video **+ PDF deck** (==preferred==) | PDF text + page renders | Path B — `render_pdf.py` → `build_slides_from_pdf.py` |
 | Audio/video **+ loose slide images** (≥3) | the images themselves | Path B-images — `build_slides_from_images.py` |
 | Audio only, no deck | none | Path C — transcript-only note |
 | N-up handout PDF | cropped tiles | Path B-multi — `crop_multiup_pdf.py` first |
@@ -137,7 +149,12 @@ near-miss words) or `--model large-v3` on a first pass, and ==do not copy flags
 from an older batch's run script==; the script prints a WARNING when you do.
 Those flags belong only in the anti-collapse retry recipe.
 Local faster-whisper by default; `--engine groq` is an optional offload (HARD
-RULE 9). Default model alias is `breeze25` (needs a local model dir); on a
+RULE 10) that needs `GROQ_API_KEY` — with no key the run STOPS (it never quietly
+transcribes locally), and a Groq failure stops too unless `--groq-fallback local`.
+A long recording goes up in ~20-min
+chunks and finished ones are saved: after a failure, run the same command again and only
+the missing chunks are sent. A suspected collapse in Groq's result is kept and listed in
+`transcript.collapses.json`; it is not redone locally. Default model alias is `breeze25` (needs a local model dir); on a
 machine without one, pass `--model large-v3`, which faster-whisper downloads.
 Recordings over ~30 min go through the chunked runner instead.
 → `reference/pipeline.md#transcription`
@@ -207,7 +224,8 @@ looks decorative to the Stage D gate. → `reference/pipeline.md#stage-b`
 ### Step 6-alt — Path B / B-images bridge
 
 ```bash
-python <skill-dir>/scripts/build_slides_from_pdf.py    "$OUT_DIR"   [--audio-duration-sec N]
+python <skill-dir>/scripts/render_pdf.py "<deck.pdf>" -o "$OUT_DIR"      # pdf_text.json + slides/page_NN.jpg
+python <skill-dir>/scripts/build_slides_from_pdf.py    "$OUT_DIR"   [--audio <recording> [--slides-covered N|A-B]]
 python <skill-dir>/scripts/build_slides_from_images.py "<img_dir>" -o "$OUT_DIR" [--audio-duration-sec N]
 ```
 Either bridge emits `slides_raw.json` + `slides_dedup.json` directly, replacing
@@ -237,10 +255,12 @@ a Surya venv it warns and routes everything to RapidOCR rather than failing.
 ### Step 9 — Stage D: VLM signals
 
 ```bash
-python <skill-dir>/scripts/vlm_signals.py "$OUT_DIR" --model minicpm-v:8b --num-ctx 4096
+python <skill-dir>/scripts/vlm_signals.py "$OUT_DIR"                       # ollama minicpm-v:8b on this machine
+python <skill-dir>/scripts/vlm_signals.py "$OUT_DIR" --vlm-engine none     # no ollama: OCR/PDF text only
 ```
 Semantic signals per canonical slide, behind a 4-condition pre-skip gate for
-decorative frames. Re-check the GPU first (Step 3). Output `slides_vlm.json`.
+decorative frames. Re-check the GPU first (Step 3). ollama down or the model not pulled → the run stops
+and names the options. Output `slides_vlm.json`.
 `scripts/ocr_slides.py` is a deprecated shim forwarding here, same argv and
 outputs. → `reference/pipeline.md#stage-d`
 
@@ -300,13 +320,16 @@ it the caption↔frame check only warns. → `reference/note-spec.md`
 **Draft review exemption**: this output is machine-transcribed and synthesized —
 write to the inbox without showing a draft; the user reviews in Obsidian.
 
-### Step 15 — Web viewer export (default whenever there is video)
+### Step 15 — Web viewer export (default whenever there is a recording)
 
 ```bash
-python <skill-dir>/scripts/build_single_talk_web.py "$OUT_DIR" --plan seg_plan.json
+python <skill-dir>/scripts/build_single_talk_web.py "$OUT_DIR" --plan seg_plan.json --video "<recording>"
 # … Stage F writes the L3/ files … then:
-python <skill-dir>/scripts/build_single_talk_web.py "$OUT_DIR" --plan seg_plan.json --export
+python <skill-dir>/scripts/build_single_talk_web.py "$OUT_DIR" --plan seg_plan.json --video "<recording>" --export
 ```
+`--video` takes a video or an audio-only recording, anywhere on disk (it is hard-linked
+into the lecture dir; the original stays put). Leave it out when the lecture dir holds
+exactly one video.
 A single talk gets the synced HTML viewer by default, not just workshops.
 ==Stage F authors the segment plan itself== (JSON list:
 seg/start/end/slug/title_zh, derived from the transcript + slide topics — no
@@ -407,7 +430,7 @@ rather than less output (`reference/decisions.md#optional-dependency-degradation
     ├── provenance.py             provenance.json record + `verify <dir>`
     ├── extract_slides.py  quick_ocr.py  dedup_semantic.py  ocr_surya.py
     ├── vlm_signals.py            (ocr_slides.py = deprecated shim → here)
-    ├── build_slides_from_pdf.py  build_slides_from_images.py  crop_multiup_pdf.py
+    ├── render_pdf.py  build_slides_from_pdf.py  build_slides_from_images.py  crop_multiup_pdf.py
     ├── ground_slides.py  flag_asr_suspects.py  make_glossary.py  build_real_words.py
     ├── render_embeds.py  finalize_to_vault.py  audit_note.py  export_web.py
     ├── export_corpus.py          optional: notes -> t2n-corpus/1 lecture corpus (last step, optional)

@@ -3,6 +3,97 @@
 All notable changes to this project are documented here. This project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.13.0] — 2026-12-22 — A laptop with no GPU gets from audio + PDF to a page that reads on a phone
+
+Found by running the repo on a clean Windows install with the GPU hidden and a free Groq
+key, and by opening an exported lecture on a 390 × 844 phone screen, where the page laid
+out 766 px wide. 0.12.0 was never released; its changes are here.
+
+### Added
+
+- **`route_inputs.py --no-gpu`** prints the plan for a computer without an NVIDIA card:
+  Groq transcription, no slide-vision model, and every command down to the HTML viewer.
+- **`render_pdf.py`** turns a PDF deck into `pdf_text.json` + page images. The plan used to
+  say "extract the PDF" without a command.
+- **`vlm_signals.py --vlm-engine local|none`** (default `local`, i.e. ollama as before).
+  `none` runs no model: every canonical slide is recorded as not analysed (`vlm_skip`,
+  `skip_reason: vlm_not_run`, `vlm_signals: null`, provenance engine `none`) and Stage E
+  and the notes run on OCR/PDF text. Explicit only. A later `--vlm-engine local --resume`
+  analyses those slides.
+- **`build_slides_from_pdf.py --audio FILE`** measures the recording, and
+  **`--slides-covered N|A-B`** is for a recording that covers only part of a deck: only
+  those slides share the audio, the rest get `no_audio: true` instead of invented times.
+- **Audio-only recordings get the HTML viewer too**: `build_single_talk_web.py --video`
+  accepts an audio file, and a recording outside the lecture directory.
+- README: a table of what leaves your computer, when, and where it goes.
+
+### Fixed
+
+- **`--device cpu` no longer aborts on a machine without NVIDIA pip packages.**
+  `_common.setup_nvidia_path()` called `importlib.util.find_spec("nvidia.cublas")`,
+  which imports the parent package and raised `ModuleNotFoundError: nvidia` on every
+  no-GPU install; it now treats a missing package as "nothing to add". The same
+  function guards the collapse-retry child.
+- **A fresh install can decode audio again.** `pip install -r requirements.txt` picked
+  `av` 19.0.2, whose `av.open()` no longer accepts the `metadata_errors` argument
+  faster-whisper 1.2.1 still passes, so every file failed. `requirements.txt` and
+  `pyproject.toml` now cap `av<19` (17/18 work); `tests/test_packaging.py` pins it.
+- **`--engine groq` never quietly falls back to this machine any more.** With no
+  `GROQ_API_KEY` it stops (exit 2) before uploading or decoding, with the steps to get
+  a key. A Groq failure (network, 429, 5xx) stops with the reason; the old fallback is
+  opt-in: `--groq-fallback local`. A local-model alias in `config.yaml` that does not
+  exist on the machine no longer aborts a Groq run.
+- **A Groq result is no longer thrown away when the repeat detector fires.** The
+  transcript is written to `transcript.json` first, then checked; suspected ranges are
+  kept and listed in `transcript.collapses.json` (and on stderr), the run exits 0, and
+  the parent does not start a local re-transcription (previously the whole 10-minute
+  upload was redone on CPU and then crashed). Zero segments from Groq is a failure
+  (exit 3), as on the local path.
+- **A long Groq upload no longer starts over after a failure.** Each finished chunk is
+  saved, so running the command again sends only the missing ones; a 429 waits as long as
+  the server asks.
+- **Slides the recording never reached get no transcript.** Stage E used to match them to
+  the opening words; the draft now lists them after the recording and the viewer's slide
+  search leaves them out.
+- **Stage D stops before the slide loop** when ollama is unreachable or the model is not
+  pulled, and names the options, instead of failing slide by slide.
+- **A long course title no longer widens the page.** The header title is one
+  `nowrap` line, and the body's implicit grid column grew to fit it. The body now has
+  a single `minmax(0,1fr)` column. This also hit tablets and desktops with long
+  titles: at 1024 px the Segments column was cut off on the right.
+
+### Changed
+
+- **Local-only mode covers slide images as well as audio.** `LECTURE_LOCAL_ONLY=1` /
+  `privacy.local_only` now also refuses an `OLLAMA_URL` on another host and ollama's hosted
+  `-cloud` models, is honoured when `groq_asr.py` is run directly, and still counts when
+  `config.yaml` cannot be parsed.
+- **Phone layout (≤ 768 px, was ≤ 720 px) is one reading column.**
+  - Header: title and buttons on one row, search on a full-width row below it; the
+    search box is 16 px so iOS does not zoom in on focus.
+  - The video sits on top of the notes (16:9, at most 30 % of the screen height)
+    instead of floating over them, with a **收合影片／展開影片** button that collapses it
+    to a one-line bar. Tapping a timestamp re-opens it and jumps there. `<video>` now
+    has `playsinline`, so iOS plays in the page instead of going fullscreen.
+  - One pane at a time: 總整理 by default, 逐字稿 one tap away (同顯's two
+    half-height panes are hidden on phones; a search hit opens the pane that holds
+    it). A wider screen gets 同顯 back.
+  - Segments is a slide-in menu under the header with a dimmed backdrop; tapping
+    the backdrop or choosing a segment closes it.
+  - Body text 16 px; tables scroll sideways inside the column instead of widening
+    the page; images, `pre` and long words stay inside the column.
+- Desktop (> 1180 px) and the floating-video middle tier (769–1180 px) are
+  unchanged apart from the overflow fix above.
+- The no-GPU part of `docs/requirements.md` and both READMEs describe that route; `pandoc`
+  is listed as required for the viewer.
+
+### Tests
+
+- New: the phone layout measured in a headless browser, both Stage D engines, local-only
+  mode, Groq resume, unrecorded slides, and the audio + PDF route run command by command
+  with a fake Groq. CI runs them, and the unit job passes with only pytest installed.
+- `tools/scan_release.py` scans files, commit messages and added lines before a release.
+
 ## [0.11.1] — 2026-11-14 — Docs: README quality pass
 
 ### Docs

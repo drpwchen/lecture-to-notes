@@ -33,6 +33,10 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import leak_patterns  # noqa: E402
+import public_edits  # noqa: E402
+
 DEFAULT_SKILL_DIR = Path.home() / ".claude" / "skills" / "lecture-to-notes"
 
 
@@ -63,8 +67,9 @@ _GROQ_HEADER = re.compile(
     re.S,
 )
 _GROQ_HEADER_NEW = (
-    "Self-contained: this module has no dependency on any other skill or on the\n"
-    "local pipeline's config -- hand it a media file and a key and it transcribes.\n"
+    "Self-contained: hand it a media file and a key and it transcribes. The one setting\n"
+    "it reads from the pipeline's config is the local-only switch (privacy.local_only /\n"
+    "LECTURE_LOCAL_ONLY), which makes it refuse before anything is uploaded.\n"
 )
 
 _GROQ_KEYDOC = re.compile(r"Key handling\n-+\n.*?\n\"\"\"", re.S)
@@ -172,10 +177,7 @@ def t_data_gitignore(_text: str) -> str:
 # A src ending in a glob is expanded; transforms only apply to explicit files.
 
 FILES: list[tuple[str, str, object]] = [
-    # 2026-08-02: the SKILL.md/audit_note/_paths/export_web/ocr_slides transforms
-    # were retired — the private traces they stripped are now fixed in the skill
-    # itself, so those files sync byte-identical. Only groq_asr / gemini_asr
-    # (secret-store fallback removal) and data/.gitignore remain.
+    # A None here (or a file matched by GLOBS) may still be edited: see EDITS below.
     ("SKILL.md", "SKILL.md", None),
     ("config.example.yaml", "config.example.yaml", None),
     ("data/real_words.txt", "data/real_words.txt", t_wordlist),
@@ -207,8 +209,15 @@ GLOBS: list[tuple[str, str, str]] = [
     ("scripts/layout2", "*", "scripts/layout2"),
 ]
 
+# Files published with edits (tools/public_edits.py), wherever they come from above.
+EDITS = public_edits.EDITS
+
 # Never published, whatever a glob says.
 NEVER = {
+    # Tests of the hosted Stage D engine the public edition does not have. Their public
+    # counterparts are tests/test_vlm_none_engine.py and tests/test_local_only.py.
+    "scripts/test_vlm_engine.py",
+    "scripts/test_local_only.py",
     "config.yaml",              # author name + machine paths
     "scripts/.gitignore",       # merged into the root .gitignore instead
     "reference/decisions-private.md",  # run-by-run evidence: recording names, local routes
@@ -227,18 +236,10 @@ OVERRIDES = {
 # --------------------------------------------------------------------------
 # Runs on EVERY published payload, after transforms. A byte-identical copy is
 # only as clean as its upstream; this is the backstop for the next machine-local
-# path or helper someone adds upstream. Patterns are shapes, not names, so the
-# list itself publishes nothing private. A hit aborts the sync.
-LEAK_PATTERNS = [
-    (re.compile(r"[A-Za-z]:[/\\]+Users[/\\]"), "absolute Windows user path"),
-    (re.compile(r"/mnt/[a-z]/Users/"), "WSL path into a Windows user dir"),
-    (re.compile(r"/home/[a-z][\w.-]*/"), "absolute Linux home path"),
-    (re.compile(r"/Users/[A-Za-z][\w.-]*/"), "absolute macOS home path"),
-    (re.compile(r"\b_platform\b"), "machine-local secret helper module"),
-    (re.compile(r"\.claude[/\\]hooks"), "private hooks directory"),
-    (re.compile(r"\bsecret\(\s*[\"']"), "local secret-store lookup"),
-    (re.compile(r"(?:[/\\]{2}|\\\\)nas[/\\]", re.I), "NAS share path"),
-]
+# path or helper someone adds upstream. A hit aborts the sync. The patterns live in
+# leak_patterns.py, shared with scan_release.py (which also reads the repo-only
+# files and the commit messages, neither of which passes through a sync).
+LEAK_PATTERNS = leak_patterns.LEAK_PATTERNS
 
 
 DENYLIST_NAME = "publish-denylist.txt"   # in the SKILL dir, never published (see NEVER)
@@ -278,7 +279,7 @@ def collect(skill_dir: Path) -> list[tuple[Path, Path, object]]:
     jobs: list[tuple[Path, Path, object]] = []
 
     for src_rel, dst_rel, fn in FILES:
-        jobs.append((skill_dir / src_rel, REPO / dst_rel, fn))
+        jobs.append((skill_dir / src_rel, REPO / dst_rel, fn or EDITS.get(dst_rel)))
 
     for src_dir, pattern, dst_dir in GLOBS:
         base = skill_dir / src_dir
@@ -292,7 +293,11 @@ def collect(skill_dir: Path) -> list[tuple[Path, Path, object]]:
                 continue  # explicit entry (possibly transformed) wins
             if p.name.endswith(".pyc") or "__pycache__" in p.parts:
                 continue
-            jobs.append((p, REPO / rel, None))
+            jobs.append((p, REPO / rel, EDITS.get(rel)))
+
+    unused = set(EDITS) - {dst.relative_to(REPO).as_posix() for _s, dst, _f in jobs}
+    if unused:
+        raise SystemExit(f"edits for files that are not published: {sorted(unused)}")
 
     for dst_rel, tpl_rel in OVERRIDES.items():
         tpl = REPO / tpl_rel
@@ -309,7 +314,7 @@ def render(src: Path, fn) -> bytes:
     text = src.read_text(encoding="utf-8")
     try:
         return fn(text).encode("utf-8")
-    except TransformError as e:
+    except (TransformError, public_edits.EditError) as e:
         raise SystemExit(f"TRANSFORM FAILED on {src}: {e}")
 
 

@@ -10,7 +10,7 @@ permissions:
 jobs:
   # Dependency-light tests on all three OSes. No models, no GPU, no network
   # beyond installing pytest: sanitizer, route plan, packaging metadata.
-  # The viewer end-to-end tests skip here (no pandoc/ffmpeg) and run below.
+  # Tests that need pandoc, ffmpeg or a runtime package skip here and run below.
   unit:
     strategy:
       fail-fast: false
@@ -27,9 +27,10 @@ jobs:
         run: python -m compileall -q scripts tools ocr_bench tests
       - run: python -m pytest -q -rs
 
-  # The hostile-content viewer fixture, exported for real and opened in a
-  # headless browser over file://. LTN_REQUIRE_VIEWER_E2E makes a missing tool
-  # fail the job instead of skipping the security tests.
+  # The tests that need the real tools: the hostile-content viewer fixture and the
+  # phone layout, opened in a headless browser over file://, plus the audio + PDF
+  # route down to the HTML (with a fake Groq). LTN_REQUIRE_VIEWER_E2E makes a missing
+  # tool fail the job instead of skipping the security tests.
   viewer-e2e:
     runs-on: ubuntu-latest
     env:
@@ -41,6 +42,6 @@ jobs:
           python-version: "3.12"
       - name: pandoc + ffmpeg
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pandoc ffmpeg
-      - run: python -m pip install "pytest>=8" playwright
+      - run: python -m pip install "pytest>=8" playwright requests PyMuPDF Pillow
       - run: python -m playwright install --with-deps chromium
-      - run: python -m pytest -q -rs tests/test_viewer_hostile.py
+      - run: python -m pytest -q -rs tests/test_viewer_hostile.py tests/test_viewer_mobile.py tests/test_upstream_suites.py

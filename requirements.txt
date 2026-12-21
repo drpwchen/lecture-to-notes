@@ -13,6 +13,11 @@
 
 # --- Transcription (Stage 0) ---
 faster-whisper>=1.0
+# PyAV is faster-whisper's audio decoder. av 19's av.open() no longer accepts the
+# `metadata_errors` argument that faster-whisper 1.2.1's decode_audio() still passes, so a
+# FRESH install (pip picks av 19.0.2) fails on the first file. av 17/18 work. Drop this
+# cap once faster-whisper ships the fix.
+av<19
 
 # --- OCR (Stage B) ---
 # The RapidOCR result shape changed between major versions (tuple vs object).

@@ -197,10 +197,17 @@ function clampFloat(){
   if(!isNaN(left)){ left=Math.min(Math.max(0,left), Math.max(0,window.innerWidth-r.width)); vp.style.left=left+'px'; }
   if(!isNaN(top)){ top=Math.min(Math.max(0,top), Math.max(0,window.innerHeight-r.height)); vp.style.top=top+'px'; }
 }
+// collapsed video: the floating window keeps its title bar, the phone tier keeps its control bar
+function setVideoMin(on){
+  document.body.classList.toggle('video-min', on);
+  const mb=q('#video-min-toggle'); if(mb) mb.textContent = on ? '＋' : '－';
+  const cb=q('#video-collapse'); if(cb) cb.textContent = on ? '展開影片' : '收合影片';
+  clampFloat();
+}
 function setVideoFloating(on, persist){
   document.body.classList.toggle('video-floating', on);
   const ft=q('#video-float-toggle'); if(ft) ft.textContent = on ? '固定' : '浮動';  // single label = the action (B)
-  if(!on){ document.body.classList.remove('video-min'); const mb=q('#video-min-toggle'); if(mb) mb.textContent='－'; }
+  if(!on && !isNarrow()) setVideoMin(false);
   const vp=q('#video-pane');
   if(on){
     const fs=loadFloatState();
@@ -262,13 +269,31 @@ function installFloat(){
 }
 
 /* ---- 8. responsive tier defaults ---- */
-const mqlNarrow = window.matchMedia('(max-width:720px)');
+const mqlNarrow = window.matchMedia('(max-width:768px)');   // same number as viewer.css
 const mqlMid = window.matchMedia('(max-width:1180px)');
+function isNarrow(){ return mqlNarrow.matches; }
 function currentTier(){ return mqlNarrow.matches ? 'narrow' : (mqlMid.matches ? 'mid' : 'wide'); }
 let lastTier = null;
+let narrowLeftSplit = false;   // the phone tier switched 同顯 off; switch it back on a wider screen
+// the phone-tier Segments menu and its backdrop start right under the header, whose height
+// depends on wrapping — publish it as --head-h
+(function trackHeaderHeight(){
+  const h=q('.page-head'); if(!h) return;
+  const set=()=>document.body.style.setProperty('--head-h', Math.round(h.getBoundingClientRect().height)+'px');
+  set();
+  if(window.ResizeObserver) new ResizeObserver(set).observe(h); else window.addEventListener('resize', set);
+})();
 function applyTier(tier){
-  if(tier==='narrow'){ setDrawer(false); setVideoFloating(true,false); }
-  else if(tier==='mid'){ setDrawer(true); setVideoFloating(true,false); }
+  // phone: one reading column — video pinned on top (not floating over the text), Segments
+  // closed, one pane at a time (同顯's two half-height panes are unreadable on a phone)
+  if(tier==='narrow'){
+    setDrawer(false); setVideoFloating(false,false);
+    if(!document.body.classList.contains('mode-summary') && !document.body.classList.contains('mode-replay')){ setMode('summary'); narrowLeftSplit=true; }
+    return;
+  }
+  setVideoMin(false);
+  if(narrowLeftSplit){ setMode('split'); narrowLeftSplit=false; }
+  if(tier==='mid'){ setDrawer(true); setVideoFloating(true,false); }
   else { setDrawer(true); const fs=loadFloatState(); setVideoFloating(!!fs.on,false); }   // wide: honor saved pref
 }
 function onTierChange(){ const t=currentTier(); if(t!==lastTier){ lastTier=t; applyTier(t); } clampFloat(); }
@@ -391,8 +416,13 @@ function jumpToBlock(blockId){
   const b = blocks.find(x=>String(x.block_id)===String(blockId)); if(!b) return;
   closeSearch();
   // make sure the pane holding this block is visible
-  if(b.section_kind==='summary_note' && document.body.classList.contains('mode-replay')) setMode('split');
-  if(b.section_kind==='transcript_index' && document.body.classList.contains('mode-summary')) setMode('split');
+  if(isNarrow()){
+    if(b.section_kind==='summary_note') setMode('summary');
+    else if(b.section_kind==='transcript_index') setMode('replay');
+  }else{
+    if(b.section_kind==='summary_note' && document.body.classList.contains('mode-replay')) setMode('split');
+    if(b.section_kind==='transcript_index' && document.body.classList.contains('mode-summary')) setMode('split');
+  }
   showSegment(b.segment_id, false);
   setVideo(b.media_file, Number(b.start_sec)||0, false);
   activateForTime(b.media_file, Number(b.start_sec)||0, true, true);
@@ -460,20 +490,25 @@ function copyCurrentLink(btn){
 
 /* ---- 10. event bindings + init ---- */
 document.addEventListener('click', e=>{
+  // phone: a tap outside the open Segments menu (on the dimmed backdrop) only closes it
+  if(isNarrow() && !document.body.classList.contains('drawer-closed')
+     && !e.target.closest('.segment-drawer, [data-toggle-drawer]')){ e.preventDefault(); setDrawer(false); return; }
   const fdec=e.target.closest('#font-dec'); if(fdec){e.preventDefault(); applyFontScale(fontScale-0.1); return;}
   const finc=e.target.closest('#font-inc'); if(finc){e.preventDefault(); applyFontScale(fontScale+0.1); return;}
   const ts=e.target.closest('a.ts');
-  if(ts){e.preventDefault(); const t=Number(ts.dataset.t||0); setVideo(ts.dataset.file,t); activateForTime(ts.dataset.file,t,true,true); return;}
+  if(ts){e.preventDefault(); if(document.body.classList.contains('video-min') && isNarrow()) setVideoMin(false);
+    const t=Number(ts.dataset.t||0); setVideo(ts.dataset.file,t); activateForTime(ts.dataset.file,t,true,true); return;}
   const card=e.target.closest('.segment-card, .home-card');
-  if(card){e.preventDefault(); const t=Number(card.dataset.t||0); showSegment(card.dataset.segmentId,true); setVideo(card.dataset.file,t,false); activateForTime(card.dataset.file,t,false,true); return;}
+  if(card){e.preventDefault(); if(isNarrow()) setDrawer(false);
+    const t=Number(card.dataset.t||0); showSegment(card.dataset.segmentId,true); setVideo(card.dataset.file,t,false); activateForTime(card.dataset.file,t,false,true); return;}
   const goHome=e.target.closest('[data-go-home]');
   if(goHome){e.preventDefault(); showHome(); return;}
   const fl=e.target.closest('[data-toggle-float]');
   if(fl){e.preventDefault(); setVideoFloating(!document.body.classList.contains('video-floating'), true); return;}
   const mn=e.target.closest('[data-toggle-min]');
-  if(mn){e.preventDefault(); const on=document.body.classList.toggle('video-min'); mn.textContent=on?'＋':'－'; clampFloat(); return;}
+  if(mn){e.preventDefault(); setVideoMin(!document.body.classList.contains('video-min')); return;}
   const mode=e.target.closest('[data-mode]');
-  if(mode){e.preventDefault(); setMode(mode.dataset.mode); return;}
+  if(mode){e.preventDefault(); narrowLeftSplit=false; setMode(mode.dataset.mode); return;}
   const toggle=e.target.closest('[data-toggle-drawer]');
   if(toggle){e.preventDefault(); setDrawer(document.body.classList.contains('drawer-closed')); return;}
   const sr=e.target.closest('.sr-item');

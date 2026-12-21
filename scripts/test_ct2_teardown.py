@@ -193,7 +193,9 @@ class GroqChildTests(unittest.TestCase):
 
         self.patches = [
             mock.patch.dict(sys.modules, {
-                "groq_asr": types.SimpleNamespace(transcribe_groq=fake_groq),
+                "groq_asr": types.SimpleNamespace(
+                    transcribe_groq=fake_groq, has_groq_key=lambda: True,
+                    KEY_MISSING_MESSAGE="no key", GroqKeyMissing=RuntimeError),
                 "retranscribe_segment": types.SimpleNamespace(detect_collapses=lambda r: [])}),
             mock.patch.object(tv, "require_binaries", lambda *a: None),
             mock.patch.object(tv, "load_config", lambda: {}),
@@ -244,7 +246,8 @@ class GroqChildTests(unittest.TestCase):
                "--decode-only", "--keep-audio", "--attempt", "0"]
         self.assertEqual(self._child(cmd).returncode, 0)
         with open(self.handoff, encoding="utf-8") as f:
-            self.assertEqual(json.load(f), {"n_segments": 2, "device_cpu": False, "duration_s": 321.5})
+            self.assertEqual(json.load(f), {"n_segments": 2, "device_cpu": False, "duration_s": 321.5,
+                                            "engine": "groq", "n_collapse_ranges": 0})
 
     def test_oom_relaunch_skips_groq_and_extract(self):
         with open(os.path.join(self.d, "audio.wav"), "wb") as f:

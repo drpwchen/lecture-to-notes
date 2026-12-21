@@ -16,11 +16,11 @@ Capture time source of truth, in order:
   5. photo: EXIF DateTimeOriginal (36867), else DateTime (306)
 
 ==Never use file mtime.== A zip/Drive/Immich round-trip rewrites mtime to the
-upload time; on the IMPS 2026-07 batch every mtime was hours off while every
+upload time; on the 2026-07 workshop batch every mtime was hours off while every
 QuickTime creationdate was right to the second.
 
-==Every device has its own clock, and clocks are wrong.== On the 2024-05 增生醫
-學會 batch three devices disagreed: the camcorder by +1 day +5m30s, a Canon
+==Every device has its own clock, and clocks are wrong.== On the 2024-05
+Conference-Y batch three devices disagreed: the camcorder by +1 day +5m30s, a Canon
 stills camera by +72m30s, against a voice recorder that turned out to be right.
 `--clock-offset` applies a MEASURED per-device correction; see
 `reference/multi-camera.md` §device-clock-calibration for how to measure one.
@@ -52,7 +52,7 @@ Feed the result back with `--xcorr-results xcorr.json`: the claimed offset
 (from capture times) is compared against the measured one, and any pair
 disagreeing by more than 5 s is flagged `"conflict": true` on both sources with
 a loud warning. ==Nothing is ever auto-corrected.== A conflict means one of the
-two clocks is lying, and which one is a judgement call — on the IMPS 2026-07
+two clocks is lying, and which one is a judgement call — on the 2026-07 workshop
 batch an assumed start was 44 minutes off and silently mis-assigned every clip.
 Conflicts are a warning, not an error: the run still exits 0.
 """
@@ -254,7 +254,7 @@ def build_alignment(rows, xcorr_path=None):
         "reliable=false means the start came from file mtime or is absent — "
         "such a start MUST NOT be used to align material; treat it as unknown",
         "timestamps are the START of the recording, not the end (measured on "
-        "the IMPS 2026-07 batch)",
+        "the 2026-07 workshop batch)",
     ]
     by_file = {}
     for r in rows:

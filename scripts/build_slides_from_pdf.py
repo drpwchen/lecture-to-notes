@@ -26,12 +26,18 @@ there is no audio to align to, so timestamps are 0 and each slide carries
 `no_audio: true` — Stage D/E format 0 fine, whereas the previous `null` reached
 `int(None)` and killed the documented Path B command on its first slide.
 
+A recording that covers only PART of the deck (a 10-minute clip of a 64-page
+deck): pass --slides-covered 1-6 (or just 6 = the first six slides). Only those
+slides are spread over the audio; the rest get timestamp 0 and `no_audio: true`
+instead of invented times. Without it the whole deck is spread evenly.
+
 Usage:
-    python build_slides_from_pdf.py <lecture_dir> [--audio-duration-sec N]
+    python build_slides_from_pdf.py <lecture_dir> [--audio-duration-sec N | --audio FILE]
+                                    [--slides-covered N|A-B]
                                     [--density-mode ocr|none]
                                     [--density-budget-sec 240]
 """
-import argparse, json, os, re, sys, time
+import argparse, json, os, re, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -94,6 +100,55 @@ def _resolve_image(item, idx, slides_dir):
     return f"page_{num:02d}.jpg"
 
 
+def probe_audio_seconds(path):
+    """Whole seconds of a recording, via ffprobe. Exits 2 with the reason if unreadable."""
+    try:
+        r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                            "-of", "csv=p=0", path], capture_output=True, text=True, timeout=60)
+        return max(1, int(float(r.stdout.strip())))
+    except FileNotFoundError:
+        why = "ffprobe is not on PATH (install ffmpeg)"
+    except (ValueError, OverflowError, subprocess.SubprocessError, OSError):
+        why = "ffprobe could not read a duration from it"
+    print(f"ERROR: --audio {path}: {why}. Or pass --audio-duration-sec N yourself.",
+          file=sys.stderr)
+    sys.exit(2)
+
+
+def parse_slides_covered(spec, n_slides):
+    """'6' -> (1, 6); '3-9' -> (3, 9). 1-based, inclusive, over the emitted slides.
+
+    Raises ValueError with a message fit to print."""
+    raw = str(spec).strip()
+    m = re.fullmatch(r"(\d+)(?:\s*-\s*(\d+))?", raw)
+    if not m:
+        raise ValueError(f"--slides-covered {raw!r}: use N (first N slides) or A-B")
+    a, b = (1, int(m.group(1))) if m.group(2) is None else (int(m.group(1)), int(m.group(2)))
+    if a < 1 or b < a or b > n_slides:
+        raise ValueError(f"--slides-covered {raw!r}: must satisfy 1 <= A <= B <= "
+                         f"{n_slides} (the deck has {n_slides} slides)")
+    return a, b
+
+
+def slide_timing(n_slides, audio_duration_sec=None, covered=None):
+    """Per-slide (ts_start, ts_end, has_audio) for ``n_slides`` slides, in order.
+
+    ``covered`` = (first, last), 1-based inclusive: only those slides share the
+    audio; every other slide is (0, 0, False)."""
+    if not audio_duration_sec:
+        return [(0, 0, False)] * n_slides
+    first, last = covered if covered else (1, n_slides)
+    per = audio_duration_sec / (last - first + 1)
+    out = []
+    for i in range(n_slides):
+        if first - 1 <= i <= last - 1:
+            k = i - (first - 1)
+            out.append((int(k * per), int((k + 1) * per), True))
+        else:
+            out.append((0, 0, False))
+    return out
+
+
 @die_on_unsafe_path
 def main():
     ap = argparse.ArgumentParser(description="Path B: pdf_text.json -> slides_raw/dedup.json")
@@ -101,6 +156,14 @@ def main():
     ap.add_argument("--audio-duration-sec", type=int, default=None,
                     help="If set, spread timestamps evenly across slides; else 0 "
                          "with no_audio=true")
+    ap.add_argument("--audio", default=None, metavar="FILE",
+                    help="the recording itself: its length is measured with ffprobe and "
+                         "used as --audio-duration-sec")
+    ap.add_argument("--slides-covered", default=None, metavar="N|A-B",
+                    help="The recording covers only these slides (1-based): N = the "
+                         "first N, A-B = that range. Only they are spread over "
+                         "--audio-duration-sec; the others get timestamp 0 and "
+                         "no_audio=true. Default: the whole deck.")
     ap.add_argument("--density-mode", choices=("ocr", "none"), default="ocr",
                     help="'ocr' measures real text density with RapidOCR (default); "
                          "'none' writes null density (treated downstream as "
@@ -110,6 +173,11 @@ def main():
                          "null for the rest (default 240, keeps long decks inside "
                          "a caller's 300s timeout)")
     args = ap.parse_args()
+
+    if args.audio:
+        if args.audio_duration_sec:
+            ap.error("use --audio or --audio-duration-sec, not both")
+        args.audio_duration_sec = probe_audio_seconds(args.audio)
 
     d = args.lecture_dir
     slides_dir = contained_path(d, "slides")
@@ -160,8 +228,21 @@ def main():
         print("ERROR: no page images found; nothing to build", file=sys.stderr)
         sys.exit(2)
 
-    per_slide_s = (args.audio_duration_sec / n_emitted) if args.audio_duration_sec else None
-    has_audio = per_slide_s is not None
+    covered = None
+    if args.slides_covered is not None:
+        if not args.audio_duration_sec:
+            print("ERROR: --slides-covered needs --audio-duration-sec or --audio (there is no "
+                  "audio to align the covered slides to).", file=sys.stderr)
+            sys.exit(2)
+        try:
+            covered = parse_slides_covered(args.slides_covered, n_emitted)
+        except ValueError as e:
+            print(f"ERROR: {e}", file=sys.stderr)
+            sys.exit(2)
+    timing = slide_timing(n_emitted, args.audio_duration_sec, covered)
+    has_audio = bool(args.audio_duration_sec)
+    n_cov = (covered[1] - covered[0] + 1) if covered else n_emitted
+    per_slide_s = (args.audio_duration_sec / n_cov) if has_audio else None
 
     engine = None
     if args.density_mode == "ocr":
@@ -179,13 +260,8 @@ def main():
         text = (item.get("text") or "").strip()
         title = next((ln.strip()[:60] for ln in text.splitlines() if ln.strip()), "")
 
-        if has_audio:
-            ts_start = int(out_idx * per_slide_s)
-            ts_end = int((out_idx + 1) * per_slide_s)
-            time_str = f"{fmt_hms(ts_start)}-{fmt_hms(ts_end)}"
-        else:
-            ts_start = ts_end = 0
-            time_str = ""
+        ts_start, ts_end, slide_has_audio = timing[out_idx]
+        time_str = f"{fmt_hms(ts_start)}-{fmt_hms(ts_end)}" if slide_has_audio else ""
 
         if engine is not None and not density_budget_hit:
             if time.time() - t0 > args.density_budget_sec:
@@ -213,7 +289,7 @@ def main():
             "time_str": time_str,
             # No audio to align against — consumers should not read these
             # timestamps as real positions in a recording.
-            "no_audio": not has_audio,
+            "no_audio": not slide_has_audio,
             "ocr": {
                 "quick_text": text,
                 "quick_title_guess": title,
@@ -250,11 +326,15 @@ def main():
                       tool="build_slides_from_pdf.py",
                       engine="rapidocr-density" if engine is not None else "python",
                       params={"audio_duration_sec": args.audio_duration_sec,
+                              "slides_covered": list(covered) if covered else None,
                               "density_mode": args.density_mode,
                               "density_budget_hit": density_budget_hit,
                               "n_pages": n, "n_emitted": n_emitted})
 
-    span = f"per-slide={per_slide_s:.1f}s" if has_audio else "no-audio (timestamps 0)"
+    span = (f"per-slide={per_slide_s:.1f}s over slides "
+            f"{covered[0]}-{covered[1]}, the other {n_emitted - n_cov} no-audio"
+            if covered else
+            f"per-slide={per_slide_s:.1f}s" if has_audio else "no-audio (timestamps 0)")
     print(f"OK {os.path.basename(d)}: {n_emitted}/{n} pages -> raw + dedup "
           f"(all canonical, {span})")
 

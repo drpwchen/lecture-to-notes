@@ -114,12 +114,24 @@ this call: breeze25 anchor (clock + cross-check) → Gemini text → breeze25 fo
 field per line. See SKILL.md Step 4 and `decisions.md#gemini-primary`.
 
 **Groq offload.** `--engine groq` sends audio to a hosted `whisper-large-v3-turbo`
-and frees the local GPU. It auto-runs collapse detection on the result and falls
-back to local faster-whisper on collapse or on any Groq failure. ==PHI red line —
-local only for patient-identifiable content.== Absent API key falls back to local
-automatically. The `--initial-prompt-file` glossary must stay under ~224 tokens
-(~150 CJK chars) or every chunk returns 400 and it silently falls back; keep a
+and frees the local GPU. ==No key → the run stops== (exit 2, before anything is
+uploaded or decoded; the message says where to get `GROQ_API_KEY`) — it never
+quietly transcribes locally instead. A Groq failure (network, 429, 5xx, 400) stops
+too unless you opt in with `--groq-fallback local`. The result is written to
+`transcript.json` first, THEN checked with `detect_collapses`: suspected ranges
+are kept and listed in `transcript.collapses.json` (+ stderr), never a reason to
+redo the whole file on this machine (2026-12-09; the old whole-file fallback made a
+no-GPU laptop re-transcribe 10 minutes on CPU and then crash). An empty result is a
+failure (exit 3). ==PHI red line — local only for patient-identifiable content.==
+The `--initial-prompt-file` glossary must stay under ~224 tokens
+(~150 CJK chars) or every chunk returns 400 and the run stops with that error (no fallback unless
+`--groq-fallback local`); keep a
 separate trimmed prompt file for Groq.
+==Chunks==: over 24 MB compressed (~50 min) the audio goes up in 20-min chunks. Each finished
+chunk is saved to `transcript.groq_parts.json`; re-running the same command after a failure
+sends only the rest (another recording, language or prompt starts over), and the file is
+removed once the transcript is complete. A 429 waits as long as `Retry-After` says, up to
+15 min per wait and 5 retries per chunk; a longer wait stops the run and says how long.
 
 **Long recordings.** Over ~30 min, do not call this script directly — use the
 chunked runner, which cuts the audio into ~10 min pieces, transcribes each in its
@@ -218,8 +230,17 @@ slide as decorative and produce a confident, empty note.
 
 ## Path B / B-images / B-multi bridges {#path-b}
 
-**PDF deck.** `build_slides_from_pdf.py <lecture_dir> [--audio-duration-sec N]
-[--density-mode ocr|none] [--density-budget-sec 240]`
+**PDF deck.** `render_pdf.py <deck.pdf> -o <lecture_dir>` first (writes `pdf_text.json` +
+`slides/page_NN.jpg`; warns when most pages have no text layer), then
+`build_slides_from_pdf.py <lecture_dir> [--audio-duration-sec N | --audio FILE]
+[--slides-covered N|A-B] [--density-mode ocr|none] [--density-budget-sec 240]`
+
+`--slides-covered` is for a recording that covers only part of the deck (a 10-minute
+clip of a 64-page deck): only those slides share the audio, the rest get timestamp 0
+and `no_audio: true` rather than an invented time. Stage E gives a `no_audio` slide no
+transcript segments and all-zero speaker scores, the L1 draft lists it after the
+recording, and the viewer's slide search leaves it out. `--audio FILE` measures the length
+with ffprobe.
 
 Consumes `pdf_text.json` (both historical schemas) and emits `slides_raw.json` +
 `slides_dedup.json` with every page canonical, so Stage D/E run unchanged.
@@ -361,8 +382,26 @@ Outputs:
 forwarding here with the same argv, exit code and outputs — mentioned once,
 because live callers still use the old path.)
 
+==Two engines.== `--vlm-engine local` (default) runs ollama on this machine. It checks
+`/api/tags` first and STOPS (exit 2) naming the options when ollama is down or the model is
+not pulled, instead of failing slide by slide. `--vlm-engine none` runs no model: every
+canonical slide is written as not analysed (`vlm_skip=true`, `skip_reason=vlm_not_run`,
+`vlm_signals=null`, provenance engine `none`) so Stage E and the notes run on OCR/PDF text
+only. Explicit only — never chosen automatically. A later run with `--vlm-engine local
+--resume` analyses those slides.
+
+==What leaves the computer here:== nothing by default. Slide images go to the server in
+`OLLAMA_URL` (default `127.0.0.1`), so they leave only if you point it at another host or
+pick one of ollama's hosted `-cloud` models; local-only mode (`LECTURE_LOCAL_ONLY=1` /
+config `privacy.local_only`) refuses both with exit 2 before any image is sent.
+
+Each slide records `ocr.vlm_engine` / `ocr.vlm_model`; `batch/vlm_cache.py` keys cache
+entries on (dhash, engine, model) and takes `--engine` / `--model` filters on `apply` /
+`seed`.
+
 | Flag | Default |
 |---|---|
+| `--vlm-engine` | `local` (or `none`) |
 | `--model` / `-m` | `minicpm-v:8b` |
 | `--num-ctx` | `4096` |
 | `--connect-timeout` | `10` s |
@@ -583,7 +622,8 @@ label table in front of them.
 [--export]`
 
 Assembles a single-talk lecture dir into the layout `export_web.py` expects
-(that exporter was written for multi-talk workshops, but a single talk exports
+(`--video` also takes an audio-only recording, and one outside the lecture dir is
+hard-linked in; that exporter was written for multi-talk workshops, but a single talk exports
 fine — verified 2026-08-03: ==every segment's `files[]` points at the SAME
 video, timestamps are absolute seconds==, `media_parts` dedups by filename so
 the video is processed once and never split).

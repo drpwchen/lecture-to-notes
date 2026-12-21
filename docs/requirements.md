@@ -6,7 +6,7 @@ Honest version:
 
 - **Tested on Windows 11** with an NVIDIA RTX 3070 Ti (8 GB). Nothing is
   Windows-specific by design, but Linux/macOS are untested.
-- **Python 3.12**
+- **Python 3.12** — not 3.13 or later: `rapidocr-onnxruntime` 1.4.4 declares `<3.13`.
 - **An NVIDIA GPU (8 GB+) is the fast path, not a requirement.** Without one:
   - **CPU fallback is built in** — transcription drops to int8 on CPU
     automatically and prints an honest ETA first (a 60-minute lecture takes
@@ -23,6 +23,36 @@ Honest version:
     segment format as the local path. Read its docstring first: hosted Whisper
     has no anti-collapse knobs for heavily code-switched audio, and anything
     you send leaves your machine — don't route confidential recordings there.
+    How `--engine groq` behaves, so nothing happens behind your back:
+    - **No `GROQ_API_KEY` → it stops** (exit 2) before uploading or decoding
+      anything, and says where to get a key. It never transcribes locally instead.
+    - **A Groq failure** (network, rate limit, bad request) stops too, with the
+      reason. `--groq-fallback local` opts in to falling back to faster-whisper on
+      this machine — slow without a GPU.
+    - **The result is saved first, then checked.** If the repeat detector suspects
+      a collapse, the transcript is kept as returned and the suspect time ranges
+      are written to `transcript.collapses.json` (and printed) for you to check by
+      ear; nothing is thrown away or re-run locally.
+  - **A machine with no NVIDIA card and no ollama** (a student laptop) is a supported
+    setup, not a failure mode. It needs one free Groq key:
+
+    ```bash
+    pip install -r requirements.txt        # av is capped below 19 on purpose
+    export GROQ_API_KEY=gsk_...            # PowerShell: $env:GROQ_API_KEY = 'gsk_...'
+    python scripts/route_inputs.py my_lecture --no-gpu      # folder with talk.m4a and deck.pdf
+    ```
+
+    That prints every command in order, down to the HTML viewer (which needs `pandoc`);
+    it runs nothing itself. You fill in the language, and an LLM writes the segment plan
+    and the notes.
+
+    `--vlm-engine none` runs no slide-vision model: every slide is recorded as
+    not analysed (`skip_reason: vlm_not_run`) and the notes use each slide's OCR
+    or PDF text, so diagrams and charts contribute no description. It is never
+    chosen for you — without it, a machine without ollama
+    stops at Stage D and names the options. If the recording covers only part of
+    the deck, build the slides with `build_slides_from_pdf.py <out_dir> --audio FILE
+    --slides-covered 1-6` so the other pages are not given invented timestamps.
   - **Offload transcription to Gemini** — `scripts/asr_gemini_primary.py`
     makes Gemini the transcript and keeps a local breeze25 pass as the clock
     and as a second source to check names and numbers against (Gemini is an
@@ -57,7 +87,8 @@ Honest version:
 - **`ffmpeg` and `ffprobe` on PATH** — not optional.
 - Optional: [ollama](https://ollama.com) with `minicpm-v:8b` for Stage D slide
   semantics; a separate venv with [Surya](https://github.com/VikParuchuri/surya)
-  for high-quality OCR; `pandoc` for the web/PDF export.
+  for high-quality OCR.
+- `pandoc` — required for the HTML viewer and the PDF export, not before.
 
 On an 8 GB card, GPU stages must be serialized — Whisper and the VLM cannot run
 concurrently, and frame extraction must not run during transcription. Run

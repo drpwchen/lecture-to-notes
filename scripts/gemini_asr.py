@@ -115,6 +115,7 @@ def duration(p):
 
 
 def call_api(model, key, audio, prompt):
+    require_network_allowed("send audio to Gemini")
     body = {"contents": [{"parts": [{"inline_data": {"mime_type": "audio/mp3", "data": base64.b64encode(audio).decode()}},
                                     {"text": prompt}]}], "generationConfig": {"temperature": 0}}
     req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
@@ -145,6 +146,7 @@ def _wsl(path):
 
 
 def call_agy(mp3, prompt, tries=3, min_chars=200):
+    require_network_allowed("send audio to Gemini through agy")
     d, name = _wsl(os.path.dirname(mp3)), os.path.basename(mp3)
     full = AGY_PREFIX.format(f=name) + prompt + AGY_SUFFIX
     tag = uuid.uuid4().hex[:8]   # unique staging names so parallel runs do not collide
