@@ -110,7 +110,7 @@ class Blocked(Exception):
 
 def duration(p):
     r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", p],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
     return float(r.stdout.strip())
 
 

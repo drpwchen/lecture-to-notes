@@ -108,7 +108,7 @@ def query_gpu(gpu_index: int = 0) -> dict | None:
             ['nvidia-smi', f'--id={gpu_index}',
              '--query-gpu=memory.used,memory.total,memory.free,utilization.gpu',
              '--format=csv,noheader,nounits'],
-            stderr=subprocess.DEVNULL, text=True, timeout=3,
+            stderr=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace", timeout=3,
         ).strip().splitlines()
         if not out:
             return None
@@ -123,7 +123,7 @@ def query_gpu(gpu_index: int = 0) -> dict | None:
             ['nvidia-smi', f'--id={gpu_index}',
              '--query-compute-apps=pid,process_name,used_memory',
              '--format=csv,noheader,nounits'],
-            stderr=subprocess.DEVNULL, text=True, timeout=3,
+            stderr=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace", timeout=3,
         ).strip()
         for line in p_out.splitlines():
             parts = [x.strip() for x in line.split(',')]
@@ -289,7 +289,7 @@ def cuda_alloc_test(target_mb: int, timeout: int = 30) -> tuple[str, str]:
     try:
         proc = subprocess.run(
             [sys.executable, "-c", _ALLOC_PROBE, str(target_mb)],
-            capture_output=True, text=True, timeout=timeout,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
         )
     except subprocess.TimeoutExpired:
         return ('fail', f"alloc probe hung > {timeout}s — likely driver wedged")

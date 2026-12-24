@@ -71,5 +71,19 @@ def test_nothing_is_compiled_during_an_install():
     with open(os.path.join(REPO, "requirements.txt"), encoding="utf-8") as fh:
         assert "--prefer-binary" in fh.read().splitlines()
     with open(os.path.join(REPO, ".github", "workflows", "tests.yml"), encoding="utf-8") as fh:
-        installs = [x for x in fh if "pip install" in x and "-r requirements.txt" in x]
+        text = fh.read()
+    installs = [x for x in text.splitlines() if "pip install" in x and "-r requirements.txt" in x]
     assert installs and all("--only-binary=:all:" in x for x in installs)
+
+
+def test_the_workflow_files_can_be_read():
+    """GitHub runs nothing at all from a file with a YAML error (": " inside a plain line is one)."""
+    yaml = pytest.importorskip("yaml")
+    folder = os.path.join(REPO, ".github", "workflows")
+    for name in os.listdir(folder):
+        with open(os.path.join(folder, name), encoding="utf-8") as fh:
+            jobs = yaml.safe_load(fh)["jobs"]
+        if name == "tests.yml":
+            assert set(jobs) == {"unit", "first-run", "viewer-e2e"}
+            assert jobs["first-run"]["strategy"]["matrix"]["os"] == [
+                "windows-latest", "macos-latest", "macos-15-intel", "ubuntu-latest"]

@@ -128,7 +128,7 @@ def probe_duration(video_path):
         out = subprocess.run(
             ["ffprobe", "-v", "error", "-show_entries", "format=duration",
              "-of", "default=noprint_wrappers=1:nokey=1", video_path],
-            capture_output=True, text=True, timeout=60)
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
         return float(out.stdout.strip())
     except (subprocess.SubprocessError, OSError, ValueError):
         return None
@@ -338,7 +338,7 @@ def main():
         try:
             subprocess.run(["ffmpeg", "-y", "-i", args.video_path, "-vf", "thumbnail",
                             "-frames:v", "1", os.path.join(slides_dir, "frame_0001.jpg")],
-                           capture_output=True, text=True, timeout=120)
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
         except subprocess.TimeoutExpired:
             print("ERROR: ffmpeg thumbnail fallback timed out after 120s",
                   file=sys.stderr)

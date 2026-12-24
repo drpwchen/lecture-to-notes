@@ -58,8 +58,8 @@ winget install JohnMacFarlane.Pandoc
 Mac with an Apple chip (M1 or later, macOS 15 or later): open Terminal, install [Homebrew](https://brew.sh) if you do not
 have it (run the "Next steps" lines it prints), then `brew install python@3.12 git ffmpeg pandoc`.
 
-Mac with an Intel chip, or macOS 13 or 14 (older ones cannot run the packages): Homebrew stopped shipping ready-made
-Intel packages in September 2026 and would compile for hours. Use MacPorts: run `xcode-select --install`, install the
+Mac with an Intel chip, or macOS 14 and older: Homebrew stopped shipping ready-made Intel packages in September 2026 and
+would compile for hours. Use MacPorts: run `xcode-select --install`, install the
 [MacPorts package](https://www.macports.org/install.php) for your macOS version, open a new Terminal, then
 `sudo port install python312 ffmpeg pandoc`.
 

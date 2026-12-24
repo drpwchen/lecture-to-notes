@@ -104,7 +104,7 @@ def probe_audio_seconds(path):
     """Whole seconds of a recording, via ffprobe. Exits 2 with the reason if unreadable."""
     try:
         r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
-                            "-of", "csv=p=0", path], capture_output=True, text=True, timeout=60)
+                            "-of", "csv=p=0", path], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
         return max(1, int(float(r.stdout.strip())))
     except FileNotFoundError:
         why = "ffprobe is not on PATH (install ffmpeg)"

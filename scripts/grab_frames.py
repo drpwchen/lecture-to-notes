@@ -101,7 +101,7 @@ def main(argv=None):
         dst = contained_path(out, safe_basename(r["name"] + ".jpg"))
         p = subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{seconds(r['t']):.3f}", "-i", A.video,
                             "-frames:v", "1", "-vf", frame_filter(r, A.max_width), "-q:v", "2", dst],
-                           capture_output=True, text=True, errors="replace")
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
         ok = p.returncode == 0 and os.path.isfile(dst) and os.path.getsize(dst) > 0
         return r, ok, (p.stderr or "").strip()[-200:]
 

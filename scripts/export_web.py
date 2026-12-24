@@ -164,7 +164,7 @@ def audio_codec(path):
     try:
         r = subprocess.run([FFPROBE, "-v", "error", "-select_streams", "a:0",
                             "-show_entries", "stream=codec_name", "-of", "csv=p=0", path],
-                           capture_output=True, text=True)
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
     except OSError as e:
         raise ProbeError(f"cannot run {FFPROBE}: {e}") from e
     if r.returncode != 0:
@@ -180,7 +180,7 @@ def video_codec(path):
     try:
         r = subprocess.run([FFPROBE, "-v", "error", "-select_streams", "v:0",
                             "-show_entries", "stream=codec_name", "-of", "csv=p=0", path],
-                           capture_output=True, text=True)
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
     except OSError:
         return ""
     return r.stdout.strip().lower() if r.returncode == 0 else ""
@@ -1775,7 +1775,7 @@ def _recycler():
     if helper and os.path.isfile(helper):
         def via_helper(p):
             cmd = [sys.executable, helper, p] if helper.lower().endswith(".py") else [helper, p]
-            r = subprocess.run(cmd, capture_output=True, text=True)
+            r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
             return r.returncode == 0 and not os.path.exists(p), (r.stderr or r.stdout).strip()
         return via_helper
     try:
@@ -1810,13 +1810,13 @@ def _on_local_fixed_disk(path):
 
 def _streamhash(path, spec):
     r = subprocess.run([FFMPEG, "-v", "error", "-i", path, "-map", spec, "-c", "copy",
-                        "-f", "streamhash", "-hash", "md5", "-"], capture_output=True, text=True)
+                        "-f", "streamhash", "-hash", "md5", "-"], capture_output=True, text=True, encoding="utf-8", errors="replace")
     return r.stdout.strip() if r.returncode == 0 else None
 
 
 def _duration(path):
     r = subprocess.run([FFPROBE, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
     try:
         return float(r.stdout.strip())
     except ValueError:

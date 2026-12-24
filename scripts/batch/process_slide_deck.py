@@ -38,7 +38,7 @@ def convert_to_pdf(src_path, out_dir):
     out_dir.mkdir(parents=True, exist_ok=True)
     r = subprocess.run(
         [str(SOFFICE), "--headless", "--convert-to", "pdf", "--outdir", str(out_dir), str(src_path)],
-        capture_output=True, text=True, timeout=300,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300,
     )
     pdf_path = out_dir / (src_path.stem + ".pdf")
     if r.returncode != 0 or not pdf_path.exists():
@@ -98,7 +98,7 @@ def main():
     print(f"rendered {n} pages -> {deck_dir}")
 
     r = subprocess.run([PY, str(SK / "build_slides_from_pdf.py"), str(deck_dir)],
-                        capture_output=True, text=True, timeout=300)
+                        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     print(r.stdout.strip())
     if r.returncode != 0:
         print(f"build_slides_from_pdf FAILED rc={r.returncode}: {r.stderr[-500:]}", file=sys.stderr)

@@ -40,10 +40,11 @@ card, and with four openly licensed lectures checked slide by slide against the 
   has no ready-made package for them, so `pip` built it from source, one version after another; an
   automated install was still at it after 30 minutes. PyMuPDF and
   onnxruntime now stop there at the last version that has one, and `requirements.txt` prefers
-  ready-made packages on every system (`--prefer-binary`); macOS 13 and 14 need that for OpenCV.
+  ready-made packages on every system (`--prefer-binary`); macOS 14 and older need that for OpenCV.
 - **Scripts no longer stop at a Chinese file name when their output goes to a file or another
   program on Windows.** 18 scripts, `tools/first_run.py` and `gpu_check.py` among them, still used
-  the Windows code page there.
+  the Windows code page there. What the stages read back from ffmpeg and from each other is UTF-8 too;
+  a Chinese file name could stop `process_slide_deck.py`.
 
 ### Added
 

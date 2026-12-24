@@ -347,7 +347,7 @@ def main(argv=None) -> int:
             import subprocess
             dur = float(subprocess.check_output(
                 ["ffprobe", "-v", "error", "-show_entries", "format=duration",
-                 "-of", "default=nw=1:nk=1", a.media], text=True, timeout=60).strip())
+                 "-of", "default=nw=1:nk=1", a.media], text=True, encoding="utf-8", errors="replace", timeout=60).strip())
             last = max(s["end"] for s in segs)
             if last > dur + 5:
                 print(f"WARNING: transcript ends at {last:.1f}s but the media is {dur:.1f}s "

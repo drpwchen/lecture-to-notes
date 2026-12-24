@@ -3,6 +3,7 @@
 No model, no network. Tests that need ffmpeg, pandoc or a runtime package skip where
 they are missing; the first-run CI job installs everything and runs them all.
 """
+import ast
 import json
 import os
 import shutil
@@ -192,6 +193,19 @@ def test_no_script_stops_at_a_chinese_name_when_its_output_is_captured():
         results = list(pool.map(run, scripts))
     bad = {os.path.relpath(p, REPO): r.stderr.decode("utf-8", "replace")[-200:] for p, r in zip(scripts, results)
            if r.returncode or "完成 ✓" not in r.stdout.decode("utf-8", "replace")}
+    assert not bad, bad
+
+
+def test_text_from_other_programs_is_read_as_utf8():
+    """With text=True alone Windows decodes with its own code page: a Chinese file name in the
+    output of ffmpeg or of another stage then loses the output or stops the script."""
+    bad = []
+    for path in _runnable() + [os.path.join(SCRIPTS, "_log.py"), os.path.join(SCRIPTS, "_common.py")]:
+        for n in ast.walk(ast.parse(open(path, encoding="utf-8").read())):
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and getattr(n.func.value, "id", "") == "subprocess":
+                given = {k.arg for k in n.keywords}
+                if "text" in given and "encoding" not in given:
+                    bad.append(f"{os.path.relpath(path, REPO)}:{n.lineno}")
     assert not bad, bad
 
 

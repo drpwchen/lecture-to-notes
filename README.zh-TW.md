@@ -69,7 +69,7 @@ brew install python@3.12 git ffmpeg pandoc
 ```
 </details>
 
-<details><summary><b>Mac，Intel</b>（或 macOS 13、14 的 Mac；更舊的版本裝不了需要的套件）</summary>
+<details><summary><b>Mac，Intel</b>（或 macOS 14 以前的 Mac）</summary>
 
 Homebrew 從 2026 年 9 月起不再提供 Intel 的現成套件，照上一段裝會變成在你的電腦上編譯，要好幾個小時。改用 MacPorts：
 

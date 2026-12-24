@@ -182,7 +182,7 @@ def probe_duration_seconds(path: str) -> float | None:
         out = subprocess.check_output(
             ["ffprobe", "-v", "error", "-show_entries", "format=duration",
              "-of", "default=noprint_wrappers=1:nokey=1", path],
-            stderr=subprocess.DEVNULL, text=True, timeout=30,
+            stderr=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace", timeout=30,
         ).strip()
         return float(out)
     except (subprocess.SubprocessError, FileNotFoundError, ValueError, OSError):

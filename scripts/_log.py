@@ -76,7 +76,7 @@ def _gpu_mem_mb() -> int | None:
         out = subprocess.check_output(
             ["nvidia-smi", "--query-gpu=memory.used",
              "--format=csv,noheader,nounits"],
-            stderr=subprocess.DEVNULL, text=True, timeout=2,
+            stderr=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace", timeout=2,
         ).strip().splitlines()
         if out:
             return int(out[0].strip())
@@ -569,7 +569,7 @@ def git_hash(scripts_dir: str | None = None) -> str:
     try:
         out = subprocess.check_output(
             ["git", "-C", cwd, "rev-parse", "--short", "HEAD"],
-            stderr=subprocess.DEVNULL, text=True, timeout=2,
+            stderr=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace", timeout=2,
         ).strip()
         if out:
             return out

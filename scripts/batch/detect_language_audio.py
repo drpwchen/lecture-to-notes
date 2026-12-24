@@ -51,7 +51,7 @@ def media_duration(media):
     try:
         out = subprocess.run(["ffprobe", "-v", "error", "-show_entries",
                               "format=duration", "-of", "csv=p=0", media],
-                             capture_output=True, text=True, timeout=60).stdout
+                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60).stdout
         return float(out.strip())
     except Exception:
         return 0.0

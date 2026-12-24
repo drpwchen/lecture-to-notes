@@ -66,7 +66,7 @@ def ui_lang() -> str:
     if sys.platform == "darwin":        # Terminal often runs with LANG unset or en_US
         try:
             out = subprocess.run(["defaults", "read", "-g", "AppleLanguages"], timeout=3,
-                                 capture_output=True, text=True).stdout
+                                 capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
             return "zh" if re.search(r'\(\s*"?zh', out) else "en"
         except (OSError, subprocess.SubprocessError):
             pass
@@ -417,7 +417,7 @@ def gpu_total_mb() -> int:
         return 0
     try:
         out = subprocess.run(["nvidia-smi", "--id=0", "--query-gpu=memory.total",
-                              "--format=csv,noheader,nounits"], capture_output=True, text=True,
+                              "--format=csv,noheader,nounits"], capture_output=True, text=True, encoding="utf-8", errors="replace",
                              timeout=10).stdout.strip().splitlines()
         return int(out[0].strip()) if out else 0
     except (OSError, subprocess.SubprocessError, ValueError):
@@ -462,7 +462,7 @@ def media_duration(path: str) -> float | None:
     try:
         return float(subprocess.run(
             ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
-            capture_output=True, text=True, timeout=30).stdout.strip())
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30).stdout.strip())
     except (OSError, subprocess.SubprocessError, ValueError):
         return None
 
@@ -488,7 +488,7 @@ def nvidia_smi_mem_mb() -> int | None:
         out = subprocess.check_output(
             ["nvidia-smi", "--id=0", "--query-gpu=memory.used",
              "--format=csv,noheader,nounits"],
-            stderr=subprocess.DEVNULL, text=True, timeout=3,
+            stderr=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace", timeout=3,
         ).strip().splitlines()
         if out:
             return int(out[0].strip())
