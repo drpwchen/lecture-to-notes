@@ -80,6 +80,29 @@ contract is the output, not how it was reached.
 - Slugs in `plan.json` are one plain name each; `build_single_talk_web.py`
   refuses a path.
 
+- `cues_zh.json` (`captions.py`; **default when the talk is not in the reader's
+  language**): one translated line for every id in `cues.json`, nothing added, nothing
+  merged. `cue_fixes.json` holds only words the recogniser misheard, or made up over
+  silence or music (`"drop": true`), each with a reason.
+- `frames.json` (`grab_frames.py`; **default when the recording is a hands-on demo**):
+  the seconds whose picture the note shows. Open the picture before writing its caption.
+
+### How a segment is written
+
+The pages in `showcase/` are written this way; `showcase/src/*/L3/` are worked examples.
+
+- One idea per bullet, opening with a bold label, one or two lines, ending in its
+  timecode: `` - **位置**：緊鄰棘上肌前方 `(V1 13:27)` ``. The timecode is where the
+  sentence that supports the bullet starts, not the start of the topic.
+- A picture stands next to the bullets it proves, with one `> ` line under it saying what
+  to look at. Labels and arrows that are in the recording are named as such.
+- A short table for anything compared in two directions; `##` headings only when a
+  segment has distinct parts.
+- A speaker's slip, or a claim that disagrees with the literature, gets its own block:
+  `> **影片口誤**：…應為…` or `> **對照文獻**：…` with the citation. Never correct it silently.
+- Before delivery, a model that did not write the notes checks every bullet, caption and
+  figure against the recording, and is given the pages, not the author's reasoning.
+
 ## Rules no script can check
 
 - A number that only the LLM's own source has (one ASR pass, no slide, no
@@ -95,6 +118,7 @@ contract is the output, not how it was reached.
 | `render_embeds.py` | an `attachment_name` that is a path; reports (does not fail) unknown / tier-3 references and unplaced tier-1/2 slides |
 | `finalize_to_vault.py` | zero attachment references (unless `--allow-no-refs`), a same-named note (unless `--force`), an `attachment_name` outside the attachment folder |
 | `audit_note.py --mode lecture --grounding <dir>` | missing template sections, caption ↔ frame mismatches, coverage |
+| `captions.py merge` | a missing, unknown or empty caption line; a fix whose words are not in that cue; a fix or drop without a reason |
 | `export_web.py` | a missing L3, an embed that resolves to no image (or to several different ones), an embed path outside the figure folders |
 
 ## Running it with a given provider

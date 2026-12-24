@@ -1,0 +1,49 @@
+[
+ {
+  "id": 1,
+  "from": "Lavande",
+  "to": "Lawande",
+  "why": "講者姓名拼寫（MSK 放射科醫師 Ashwin Lawande），依專業知識判斷"
+ },
+ {
+  "id": 4,
+  "from": "nerves and ultrasound",
+  "to": "nerves on ultrasound",
+  "why": "on 誤辨為 and"
+ },
+ {
+  "id": 31,
+  "from": "facial plane",
+  "to": "fascial plane",
+  "why": "筋膜層"
+ },
+ {
+  "id": 37,
+  "from": "paciform",
+  "to": "pisiform",
+  "why": "豆狀骨"
+ },
+ {
+  "id": 38,
+  "from": "Gyan's",
+  "to": "Guyon's",
+  "why": "Guyon 氏管"
+ },
+ {
+  "id": 65,
+  "from": "a relocation",
+  "to": "the location",
+  "why": "依 id 70 同句重述判斷"
+ },
+ {
+  "id": 78,
+  "from": "palma cutaneous",
+  "to": "palmar cutaneous",
+  "why": "掌皮支"
+ },
+ {
+  "id": 80,
+  "drop": true,
+  "why": "辨識幻聽：7:24 之後沒有人聲，這時是片尾 logo"
+ }
+]

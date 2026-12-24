@@ -21,6 +21,17 @@ in the finished note should be attachable to a moment in the transcript and to
 the slide that was on screen at that moment. Most of the machinery here exists
 to make that link trustworthy rather than plausible.
 
+## Showcase 成果展示
+
+**<https://drpwchen.github.io/lecture-to-notes/>**: three openly licensed ultrasound teaching
+videos turned into Traditional Chinese notes with this tool. Press a note or a picture and the
+video jumps to that second; the English talks carry Chinese captions, and search works in both
+languages.
+
+[![Showcase: shoulder ultrasound, median nerve, five-step shoulder scan](docs/assets/showcase.jpg)](https://drpwchen.github.io/lecture-to-notes/)
+
+How they were made, how long each stage took and every corrected word: [`showcase/`](showcase/README.md).
+
 ## Why this exists
 
 Rehabilitation-medicine courses are notoriously hard to take notes on. Manual
@@ -166,12 +177,13 @@ on the same volume — and rewrites `manifest.json` to match, keeping a `.bak`; 
   auto-highlights and scrolls into view.
 - **Notes → video**: every bullet carries a `(Vn MM:SS)` timestamp — click it
   and the video seeks to that moment.
-- **Three read modes**: summary only, transcript only, or both side by side —
+- **Notes and transcript as two tabs** ("更多" can show both at once) —
   the summary layer (curated, workflow-ordered) and the transcript layer
   (verbatim, time-ordered) are separate chapters of the same timeline, so you
   can study top-down and verify bottom-up without leaving the page.
-- **Resizable panes, sidebar segment navigation**, slide images inline where
-  they were shown.
+- **Opens on what to do first**: one button starts segment 1, and next time continues
+  where you stopped. Each segment ends with a button to the next, the title opens the
+  segment list, and a figures-only view is there for revising.
 - **Offline and shareable**: one `.html` plus one support folder (browser-ready
   clips, friendly-named slides, markdown + PDF copies). No server, no build
   step for the reader — send the folder, they double-click the page.
@@ -183,14 +195,21 @@ on the same volume — and rewrites `manifest.json` to match, keeping a `.bak`; 
   allows no network fetches. Tested against a hostile fixture course in a real
   browser (`tests/test_viewer_hostile.py`).
 
-Real output from a cervical-ultrasound workshop (dates and speaker names
-blurred):
+Real output: the shoulder workshop from the [showcase](#showcase-成果展示) (video by
+Dr Ankit Shah / Indian Radiologist, CC BY 4.0):
 
-![Synced view — summary and transcript index with a draggable floating player; the highlighted bullet follows the video](docs/assets/viewer-sync.png)
+![Synced view — video with bilingual captions on the left, notes and figures on the right; the highlighted note follows the video](docs/assets/viewer-sync.jpg)
 
-| Course hub — every segment with duration and a one-line hook | Summary view — per-video source table and key pearls |
+| Course page — one start button, a picture and a one-line hook per segment | Phone — notes full width, the play button under the thumb |
 |---|---|
-| ![Course hub page](docs/assets/viewer-home.png) | ![Summary view](docs/assets/viewer-summary.png) |
+| ![Course page](docs/assets/viewer-home.jpg) | ![Phone view](docs/assets/viewer-phone.jpg) |
+
+- **Captions in your language**: `captions.py` cuts the transcript into sentences; once
+  translated they run under the video, and the transcript panel shows both languages.
+- **Ready for the web**: `export_web.py --publish` writes a page with notes and figures only.
+  The video plays from its original host (YouTube or a public media file), and the page
+  prints its author and licence.
+- **Keyboard and dark mode**: `/` searches, space plays, `n` / `p` step through the notes.
 
 The viewer UI lives in `scripts/layout2/` (`viewer.css`, `viewer.js`);
 `export_web.py` only generates the per-course timeline manifest and the synced

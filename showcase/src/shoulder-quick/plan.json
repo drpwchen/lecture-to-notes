@@ -1,0 +1,6 @@
+[{"seg":1,"start":"00:00","end":"01:22","slug":"ac-joint","title_zh":"起手式與肩鎖關節","region":"ABSIS 五步","type":"us-demo"},
+ {"seg":2,"start":"01:22","end":"02:44","slug":"biceps","title_zh":"肱二頭肌長頭","region":"ABSIS 五步","type":"us-demo"},
+ {"seg":3,"start":"02:44","end":"03:35","slug":"subscapularis","title_zh":"肩胛下肌","region":"ABSIS 五步","type":"us-demo"},
+ {"seg":4,"start":"03:35","end":"04:23","slug":"impingement","title_zh":"肩峰下夾擠","region":"ABSIS 五步","type":"us-demo"},
+ {"seg":5,"start":"04:23","end":"05:03","slug":"supraspinatus","title_zh":"棘上肌","region":"ABSIS 五步","type":"us-demo"},
+ {"seg":6,"start":"05:03","end":"06:37","slug":"humerus-posterior","title_zh":"肱骨近端與後側盂肱關節","region":"加做","type":"us-demo"}]

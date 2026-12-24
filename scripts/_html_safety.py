@@ -143,7 +143,13 @@ RESERVED_IDS = {
     "float-bar", "drag-handle", "video-min-toggle", "toggle-scroll",
     "video-float-toggle", "col-resizer", "segment-title", "summary-pane",
     "summary-empty", "split-resizer", "replay-pane", "replay-empty",
-    "segment-drawer",
+    "segment-drawer", "player-box", "player-poster", "open-source", "caption",
+    "caption-toggle", "theme-toggle", "search-toggle", "credit", "video-collapse",
+    "parent-link", "search-box", "search-cancel", "more-toggle", "more-menu", "scrim", "toast",
+    "player-missing", "controls", "play-main", "play-main-label", "poster-label", "rewind",
+    "play-toggle", "play-toggle-label", "seg-map", "seg-map-text", "seg-map-bars", "hint",
+    "follow-pill", "split-toggle", "home-start", "home-start-label", "home-progress",
+    "home-progress-text", "caption-mode", "video-collapse-label", "home-restart", "home-tabs", "home-list", "home-figs",
 }
 _SECTION_ID = re.compile(r"^s\d+(?:-l[23])?$")
 
@@ -348,6 +354,9 @@ def json_for_script(obj) -> str:
              .replace("\u2028", "\\u2028").replace("\u2029", "\\u2029"))
 
 
+_CSP_ORIGIN = re.compile(r"^https://[a-z0-9.-]+(?::\d{2,5})?$")
+
+
 def script_hash(script_text: str) -> str:
     """CSP source expression for one inline script.
 
@@ -359,9 +368,12 @@ def script_hash(script_text: str) -> str:
     return "'sha256-" + base64.b64encode(digest).decode("ascii") + "'"
 
 
-def csp_policy(*script_texts: str) -> str:
+def csp_policy(*script_texts: str, frame_src=(), media_src=()) -> str:
     """Offline-viewer policy: nothing from the network, nothing that runs
     except the exact inline script(s) this exporter wrote.
+
+    `frame_src` / `media_src` (from online_media.csp_sources) name the one site a
+    published page plays its recording from; both are empty for a local export.
 
     - default-src 'none'       no fetch/XHR/websocket, fonts, frames, objects
     - script-src <hash>        only our inline script; no eval-from-markup,
@@ -375,15 +387,21 @@ def csp_policy(*script_texts: str) -> str:
                                submit anything anywhere
     """
     hashes = " ".join(script_hash(t) for t in script_texts)
+    for src in (*frame_src, *media_src):
+        if not _CSP_ORIGIN.match(src):
+            raise ValueError(f"not a plain https origin: {src!r}")
+    media = " ".join(["'self'", "file:", *media_src])
+    frames = f"frame-src {' '.join(frame_src)}; " if frame_src else ""
     return ("default-src 'none'; "
             f"script-src {hashes}; "
             "style-src 'unsafe-inline'; "
             "img-src 'self' file:; "
-            "media-src 'self' file:; "
+            f"media-src {media}; "
+            f"{frames}"
             "base-uri 'none'; "
             "form-action 'none'")
 
 
-def csp_meta(*script_texts: str) -> str:
+def csp_meta(*script_texts: str, frame_src=(), media_src=()) -> str:
     return ('<meta http-equiv="Content-Security-Policy" content="'
-            + html.escape(csp_policy(*script_texts), quote=True) + '">')
+            + html.escape(csp_policy(*script_texts, frame_src=frame_src, media_src=media_src), quote=True) + '">')

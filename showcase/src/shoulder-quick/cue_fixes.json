@@ -1,0 +1,20 @@
+[
+ {
+  "id": 30,
+  "from": "fibular",
+  "to": "fibrillar",
+  "why": "原稿用字（論文內文也寫 fibular），依文意應為 fibrillar（纖維狀）"
+ },
+ {
+  "id": 40,
+  "from": "crass",
+  "to": "Crass",
+  "why": "人名姿勢"
+ },
+ {
+  "id": 58,
+  "from": "ultrasound sound",
+  "to": "ultrasound",
+  "why": "重複辨識"
+ }
+]

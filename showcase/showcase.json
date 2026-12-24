@@ -1,0 +1,134 @@
+{
+ "site_url": "https://drpwchen.github.io/lecture-to-notes/",
+ "repo": "https://github.com/drpwchen/lecture-to-notes",
+ "course": {
+  "title": "想有人帶著做：AI 保母班",
+  "when": "2027 年 1 月 17 日（日）09:30–16:30",
+  "where": "台北市中正區衡陽路 20 號 3 樓，中華全衡學會主辦",
+  "url": ""
+ },
+ "talks": [
+  {
+   "dir": "shoulder",
+   "video": "1Eu3AciqStw.mp4",
+   "name": "肩部超音波完整掃描",
+   "length": "25 分 50 秒",
+   "description": "一支 26 分鐘的肩部超音波示範，整理成 10 段中文筆記；點筆記或截圖，影片跳到那一秒。",
+   "og": "biceps-pulley"
+  },
+  {
+   "dir": "median-nerve",
+   "video": "JC0zgRAqA5o.mp4",
+   "name": "正中神經：從手肘追到手掌",
+   "length": "7 分 57 秒",
+   "description": "沿著正中神經從手肘掃到手掌，附腕隧道的測量位置與文獻對照。",
+   "og": "proximal-tunnel"
+  },
+  {
+   "dir": "shoulder-quick",
+   "video": "absis.mp4",
+   "name": "肩痛五步快速掃描 ABSIS",
+   "length": "6 分 37 秒",
+   "description": "期刊論文附的示範影片，整理成五步肩部超音波流程，附雙語字幕。",
+   "og": "impingement-labels"
+  }
+ ],
+ "demo": [
+  {
+   "clip": [
+    105,
+    111.6
+   ],
+   "poster": 107.6,
+   "note_t": "01:48",
+   "cue": 16,
+   "head": "二頭肌長頭"
+  },
+  {
+   "clip": [
+    184,
+    191
+   ],
+   "poster": 185,
+   "note_t": "03:04",
+   "cue": 28,
+   "head": "肩胛下肌"
+  },
+  {
+   "clip": [
+    222,
+    229
+   ],
+   "poster": 228,
+   "note_t": "03:39",
+   "cue": 34,
+   "head": "肩峰下夾擠"
+  }
+ ],
+ "asks": [
+  {
+   "talk": "shoulder",
+   "t": "12:51",
+   "frame": "cuff-facets",
+   "q": "短軸上，棘上肌和棘下肌怎麼分？",
+   "a": "看大結節的骨面：平的是棘上肌，斜的是棘下肌。"
+  },
+  {
+   "talk": "median-nerve",
+   "t": "04:11",
+   "frame": "csa-forearm",
+   "q": "腕隧道症候群，截面積要量哪裡？",
+   "a": "前臂遠端量一次，最腫的地方再量一次。"
+  },
+  {
+   "talk": "shoulder",
+   "t": "22:03",
+   "frame": "suprascapular-pulse",
+   "q": "看不到肩胛上神經怎麼辦？",
+   "a": "找搏動的肩胛上動脈，神經就在旁邊。"
+  },
+  {
+   "talk": "shoulder",
+   "t": "04:20",
+   "frame": "subscapularis-short",
+   "q": "肩胛下肌裡一條條的暗帶，是撕裂嗎？",
+   "a": "明暗交錯是正常的多羽狀構造，別急著當成病灶。"
+  },
+  {
+   "talk": "median-nerve",
+   "t": "06:45",
+   "frame": "palmar-cutaneous",
+   "q": "腕隧道手術前，要先找到哪條小神經？",
+   "a": "掌皮支：正中神經橈側旁邊的那個小點。"
+  },
+  {
+   "talk": "shoulder-quick",
+   "t": "02:26",
+   "frame": "biceps-effusion",
+   "q": "二頭肌長頭旁邊有液體，就是它的問題嗎？",
+   "a": "不一定，肩關節積液也會流到這裡。"
+  }
+ ],
+ "chips": [
+  "掌皮支",
+  "anisotropy",
+  "棘盂切迹",
+  "冰凍肩"
+ ],
+ "checks": [
+  {
+   "talk": "median-nerve",
+   "t": "06:11",
+   "title": "神經名稱說錯",
+   "was": "講者說：「the palmar cutaneous branch of the radial nerve」",
+   "now": "筆記標明：應為正中神經的掌皮支。字幕同一句也標了。"
+  },
+  {
+   "talk": "median-nerve",
+   "t": "05:06",
+   "title": "數值和文獻不同",
+   "was": "講者說：截面積差超過 4 mm² 才有意義，而且需要手術減壓。",
+   "now": "筆記補上：Klauser 等人的研究，一般正中神經用 2 mm²，4 mm² 用在分叉型；要不要手術，不能只看一個數字。"
+  }
+ ]
+}

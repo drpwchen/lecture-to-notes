@@ -1,0 +1,58 @@
+[
+ {
+  "t": 50,
+  "name": "ac-palpate"
+ },
+ {
+  "t": 65,
+  "name": "ac-probe"
+ },
+ {
+  "t": 95,
+  "name": "biceps-landmark"
+ },
+ {
+  "t": 107.6,
+  "name": "biceps-short"
+ },
+ {
+  "t": 125,
+  "name": "biceps-long"
+ },
+ {
+  "t": 155,
+  "name": "biceps-effusion"
+ },
+ {
+  "t": 170,
+  "name": "subscapularis-probe"
+ },
+ {
+  "t": 192,
+  "name": "subscapularis-short"
+ },
+ {
+  "t": 222,
+  "name": "impingement-probe"
+ },
+ {
+  "t": 228,
+  "name": "impingement-labels"
+ },
+ {
+  "t": 280,
+  "name": "supraspinatus-probe"
+ },
+ {
+  "t": 290,
+  "name": "supraspinatus"
+ },
+ {
+  "t": 312,
+  "name": "humerus-probe"
+ },
+ {
+  "t": 364,
+  "name": "posterior-curvilinear"
+ }
+]

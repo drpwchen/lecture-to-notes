@@ -331,6 +331,10 @@ python <skill-dir>/scripts/build_single_talk_web.py "$OUT_DIR" --plan seg_plan.j
 into the lecture dir; the original stays put). Leave it out when the lecture dir holds
 exactly one video.
 A single talk gets the synced HTML viewer by default, not just workshops.
+==Defaults, not extras==: a talk that is not in the reader's language → bilingual captions
+(`captions.py`); a hands-on demo → exact frames (`grab_frames.py`); L3 written as in
+`docs/stage-f-contract.md` ("How a segment is written"). A page for the web from openly licensed material → `export_web.py
+--publish`. Details: `reference/pipeline.md#web-export`.
 ==Stage F authors the segment plan itself== (JSON list:
 seg/start/end/slug/title_zh, derived from the transcript + slide topics — no
 human segmentation needed); ==content sections = more segments, not more
@@ -432,7 +436,8 @@ rather than less output (`reference/decisions.md#optional-dependency-degradation
     ├── vlm_signals.py            (ocr_slides.py = deprecated shim → here)
     ├── render_pdf.py  build_slides_from_pdf.py  build_slides_from_images.py  crop_multiup_pdf.py
     ├── ground_slides.py  flag_asr_suspects.py  make_glossary.py  build_real_words.py
-    ├── render_embeds.py  finalize_to_vault.py  audit_note.py  export_web.py
+    ├── render_embeds.py  finalize_to_vault.py  audit_note.py  export_web.py  online_media.py
+    ├── captions.py  grab_frames.py   bilingual captions · exact frames for the viewer
     ├── export_corpus.py          optional: notes -> t2n-corpus/1 lecture corpus (last step, optional)
     ├── media_capture_index.py  xcorr_media_offsets.py  query_near_field.py
     ├── _mdpm.py                  AVCHD .MTS recording clock (no container tag)

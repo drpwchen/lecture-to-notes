@@ -44,4 +44,4 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pandoc ffmpeg
       - run: python -m pip install "pytest>=8" playwright requests PyMuPDF Pillow
       - run: python -m playwright install --with-deps chromium
-      - run: python -m pytest -q -rs tests/test_viewer_hostile.py tests/test_viewer_mobile.py tests/test_upstream_suites.py
+      - run: python -m pytest -q -rs tests/test_viewer_hostile.py tests/test_viewer_mobile.py tests/test_publish_page.py tests/test_viewer_flow.py tests/test_upstream_suites.py

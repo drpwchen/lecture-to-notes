@@ -62,6 +62,9 @@ def test_css_has_phone_media_query_and_viewer_js_matches_it():
     width = m.group(1)
     assert f"matchMedia('(max-width:{width}px)')" in js, \
         "viewer.js mqlNarrow must use the same breakpoint as viewer.css"
+    # the tier that stacks everything into one column: same query text in both files
+    phone = re.search(r"const NARROW = '([^']+)'", js).group(1)
+    assert phone.startswith("(max-width:768px)") and f"@media{phone}{{" in css
     # the body's single column must be allowed to shrink below the header's min-content
     assert "grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto" in css
 
@@ -130,8 +133,15 @@ def test_phone_layout_is_one_readable_column(exported, browser):
         # the fixture has one segment, so it opens straight into it
         body = page.evaluate("document.body.className")
         assert "home-view" not in body
+        # the page opens on the notes, with one play button under the thumb
+        assert "video-floating" not in body and "video-min" in body
+        assert page.evaluate(RECT, "#player-box")["h"] == 0
+        play = page.evaluate(RECT, "#play-main")
+        assert play["h"] >= 44 and play["w"] > 300 and 700 < play["bottom"] <= 844
+        page.tap("#play-main")
         # video pinned in the column, not a floating window over the notes
-        assert "video-floating" not in body
+        assert "video-min" not in page.evaluate("document.body.className")
+        assert page.evaluate(RECT, "#player-box")["h"] > 200
         video = page.evaluate(RECT, ".video-pane")
         notes = page.evaluate(RECT, ".note-workspace")
         assert video["w"] <= 391 and notes["w"] <= 391
@@ -150,24 +160,39 @@ def test_phone_layout_is_one_readable_column(exported, browser):
         size = page.evaluate("parseFloat(getComputedStyle(document.querySelector("
                              "'.note-panel.active p, .note-panel.active li')).fontSize)")
         assert size >= 16
-        # collapse the video; a timestamp tap still drives the player and re-opens it
+        # collapse the video (the button that opened it is a bar of four now); a timestamp tap still drives the player and re-opens it
         page.tap("#video-collapse")
         assert "video-min" in page.evaluate("document.body.className")
         assert page.evaluate(RECT, "#player")["h"] == 0
         page.evaluate("document.querySelector('.summary-pane a.ts').click()")
         assert "video-min" not in page.evaluate("document.body.className")
-        assert "talk.mp4" in page.inner_text("#now")
+        assert page.evaluate("[player.file, player.wanted]") == ["talk.mp4", 5]
     finally:
         ctx.close()
 
 
-def test_desktop_keeps_three_columns(exported, browser):
+def test_desktop_two_columns_and_the_list_docks_as_a_third(exported, browser):
     ctx, page, errors = _open(browser, exported["html_path"], 1440, 900, mobile=False)
     try:
         assert not errors, errors
         body = page.evaluate("document.body.className")
-        assert "video-floating" not in body and "drawer-closed" not in body
-        assert "mode-summary" not in body and "mode-replay" not in body   # 同顯
+        assert "video-floating" not in body
+        # opens on two things only: the recording and the notes beside it
+        assert "drawer-closed" in body and "mode-summary" in body
+        video = page.evaluate(RECT, ".video-pane")
+        notes = page.evaluate(RECT, ".note-workspace")
+        assert video["w"] > 600 and video["right"] <= notes["x"] and 1430 < notes["right"] <= 1441
+        # 更多 → notes and transcript together
+        page.click("#more-toggle")
+        page.click("#split-toggle")
+        page.keyboard.press("Escape")
+        assert "more-open" not in page.evaluate("document.body.className")
+        assert page.evaluate(RECT, ".summary-pane")["h"] > 200
+        assert page.evaluate(RECT, ".replay-pane")["h"] > 200
+        # the segment list docks as the third column, and stays there on the next visit
+        page.click("#drawer-toggle")
+        page.reload()
+        assert "drawer-closed" not in page.evaluate("document.body.className")
         video = page.evaluate(RECT, ".video-pane")
         notes = page.evaluate(RECT, ".note-workspace")
         drawer = page.evaluate(RECT, ".segment-drawer")

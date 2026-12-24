@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; media-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>超音波影片，變成查得到的中文筆記｜lecture-to-notes 成果展示</title>
+<meta name="description" content="三支開放授權的超音波教學影片，用開源工具整理成中文筆記。點一條筆記，影片跳到那一秒。">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="zh_TW">
+<meta property="og:title" content="超音波影片，變成查得到的中文筆記">
+<meta property="og:description" content="點一條筆記，影片跳到那一秒；英文講解附中文字幕，中英文都搜得到。">
+<meta property="og:url" content="https://drpwchen.github.io/lecture-to-notes/">
+<meta property="og:image" content="https://drpwchen.github.io/lecture-to-notes/assets/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preload" as="image" href="assets/demo-1.jpg">
+<link rel="stylesheet" href="assets/landing.css">
+<script src="assets/theme.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">跳到內容</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="./">lecture-to-notes<span> 成果展示</span></a>
+  <nav><a href="#notes">三份筆記</a><a href="#try">自己做一份</a></nav>
+  <button id="theme-toggle" type="button">深色</button>
+</div></header>
+
+<main id="main">
+<section class="hero wrap">
+  <h1>超音波影片，<br class="m">變成查得到的中文筆記</h1>
+  <p class="lead">點一條筆記，影片就跳到那一秒。英文講解，附中文字幕。</p>
+  <div class="demo" id="demo" data-steps='[{&quot;t&quot;: 108, &quot;clip&quot;: &quot;assets/demo-1.mp4&quot;, &quot;poster&quot;: &quot;assets/demo-1.jpg&quot;, &quot;tr&quot;: &quot;探頭橫放在二頭肌溝上、標記朝病人右側，檢查肌腱&quot;, &quot;orig&quot;: &quot;With the probe oriented transversely at the bicipital groove and the marker facing the patient&#x27;s right, examine the tendon.&quot;}, {&quot;t&quot;: 184, &quot;clip&quot;: &quot;assets/demo-2.mp4&quot;, &quot;poster&quot;: &quot;assets/demo-2.jpg&quot;, &quot;tr&quot;: &quot;旋轉探頭讓標記朝頭側，檢查肩胛下肌肌腱的橫切面&quot;, &quot;orig&quot;: &quot;Rotate the probe so the marker faces cephalad and examine the subscapularis tendon in its transverse plane.&quot;}, {&quot;t&quot;: 219, &quot;clip&quot;: &quot;assets/demo-3.mp4&quot;, &quot;poster&quot;: &quot;assets/demo-3.jpg&quot;, &quot;tr&quot;: &quot;棘上肌走在這兩個構造之間&quot;, &quot;orig&quot;: &quot;The supraspinatus travels between these two structures.&quot;}]'>
+    <div class="demo-video">
+      <div class="screen"><video id="demo-player" muted playsinline preload="none" poster="assets/demo-1.jpg" aria-label="肩部超音波示範片段（無聲）"></video>
+        <button id="demo-pause" type="button" aria-label="暫停示範"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg></button></div>
+      <p class="cap"><span id="demo-tr">探頭橫放在二頭肌溝上、標記朝病人右側，檢查肌腱</span><span id="demo-orig" lang="en">With the probe oriented transversely at the bicipital groove and the marker facing the patient&#x27;s right, examine the tendon.</span></p>
+    </div>
+    <div class="demo-notes">
+      <p class="demo-head">點一條筆記試試</p>
+      <button class="demo-note" type="button" aria-pressed="true">二頭肌長頭<br><b>短軸</b>：探頭橫放在溝上，標記朝病人右側 <time>01:48</time></button>
+      <button class="demo-note" type="button" aria-pressed="false">肩胛下肌<br><b>短軸</b>：轉探頭讓標記朝頭側 <time>03:04</time></button>
+      <button class="demo-note" type="button" aria-pressed="false">肩峰下夾擠<br><b>探頭</b>：放在肩峰上，畫面要同時有肩峰與肱骨頭；棘上肌從兩者中間通過 <time>03:39</time></button>
+      <a class="btn" id="demo-open" href="shoulder-quick/">打開這份完整筆記</a>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" id="ask">
+  <h2>帶著問題來，直接看那一秒</h2>
+  <div class="asks"><a class="ask" href="shoulder/#t=771"><img src="assets/shoulder-cuff-facets.jpg" width="640" height="360" alt="" loading="lazy"><span class="q">短軸上，棘上肌和棘下肌怎麼分？</span><span class="a">看大結節的骨面：平的是棘上肌，斜的是棘下肌。</span><time>12:51</time></a>
+<a class="ask" href="median-nerve/#t=251"><img src="assets/median-nerve-csa-forearm.jpg" width="640" height="360" alt="" loading="lazy"><span class="q">腕隧道症候群，截面積要量哪裡？</span><span class="a">前臂遠端量一次，最腫的地方再量一次。</span><time>04:11</time></a>
+<a class="ask" href="shoulder/#t=1323"><img src="assets/shoulder-suprascapular-pulse.jpg" width="640" height="360" alt="" loading="lazy"><span class="q">看不到肩胛上神經怎麼辦？</span><span class="a">找搏動的肩胛上動脈，神經就在旁邊。</span><time>22:03</time></a>
+<a class="ask" href="shoulder/#t=260"><img src="assets/shoulder-subscapularis-short.jpg" width="640" height="360" alt="" loading="lazy"><span class="q">肩胛下肌裡一條條的暗帶，是撕裂嗎？</span><span class="a">明暗交錯是正常的多羽狀構造，別急著當成病灶。</span><time>04:20</time></a>
+<a class="ask" href="median-nerve/#t=405"><img src="assets/median-nerve-palmar-cutaneous.jpg" width="640" height="360" alt="" loading="lazy"><span class="q">腕隧道手術前，要先找到哪條小神經？</span><span class="a">掌皮支：正中神經橈側旁邊的那個小點。</span><time>06:45</time></a>
+<a class="ask" href="shoulder-quick/#t=146"><img src="assets/shoulder-quick-biceps-effusion.jpg" width="640" height="360" alt="" loading="lazy"><span class="q">二頭肌長頭旁邊有液體，就是它的問題嗎？</span><span class="a">不一定，肩關節積液也會流到這裡。</span><time>02:26</time></a></div>
+</section>
+
+<section class="wrap" id="find">
+  <h2>三支影片一起搜，中文英文都可以</h2>
+  <form class="search" id="search" role="search">
+    <label for="q">想找什麼</label>
+    <input id="q" type="search" autocomplete="off" placeholder="例如：掌皮支、anisotropy" aria-controls="hits">
+  </form>
+  <p class="chips"><button type="button">掌皮支</button><button type="button">anisotropy</button><button type="button">棘盂切迹</button><button type="button">冰凍肩</button></p>
+  <div id="hits" aria-live="polite"></div>
+</section>
+
+<section class="wrap" id="check">
+  <h2>影片講錯的地方，筆記會標出來</h2>
+  <div class="checks"><div class="check"><h3>神經名稱說錯</h3><p class="was">講者說：「the palmar cutaneous branch of the radial nerve」</p><p>筆記標明：應為正中神經的掌皮支。字幕同一句也標了。</p><p><a href="median-nerve/#t=371">聽原句（06:11）</a></p></div><div class="check"><h3>數值和文獻不同</h3><p class="was">講者說：截面積差超過 4 mm² 才有意義，而且需要手術減壓。</p><p>筆記補上：Klauser 等人的研究，一般正中神經用 2 mm²，4 mm² 用在分叉型；要不要手術，不能只看一個數字。</p><p><a href="median-nerve/#t=306">聽原句（05:06）</a></p></div></div>
+  <p class="note">筆記由 AI 整理，再由另一個 AI 逐條對回影片原句。內容供教學討論，不是診療指引；臨床上使用前請自行核對。</p>
+</section>
+
+<section class="wrap" id="notes">
+  <h2>三份完整筆記</h2>
+  <div class="cards"><a class="card" href="shoulder/"><img src="assets/shoulder-biceps-pulley.jpg" width="640" height="360" alt="" loading="lazy"><div><h3>肩部超音波完整掃描</h3><p class="facts">25 分 50 秒的影片</p><p>10 段筆記、21 張截圖、240 句雙語字幕</p><span class="go">打開筆記</span></div></a>
+<a class="card" href="median-nerve/"><img src="assets/median-nerve-proximal-tunnel.jpg" width="640" height="360" alt="" loading="lazy"><div><h3>正中神經：從手肘追到手掌</h3><p class="facts">7 分 57 秒的影片</p><p>4 段筆記、13 張截圖、79 句雙語字幕</p><span class="go">打開筆記</span></div></a>
+<a class="card" href="shoulder-quick/"><img src="assets/shoulder-quick-impingement-labels.jpg" width="640" height="360" alt="" loading="lazy"><div><h3>肩痛五步快速掃描 ABSIS</h3><p class="facts">6 分 37 秒的影片</p><p>6 段筆記、14 張截圖、58 句雙語字幕</p><span class="go">打開筆記</span></div></a></div>
+</section>
+
+<section class="wrap" id="try">
+  <h2>用你自己的影片做一份</h2>
+  <ol class="steps">
+    <li><strong>裝好工具</strong><p>開源、可以在自己的電腦上跑。Windows 實測過；沒有獨立顯示卡也有做法。</p>
+      <a class="btn" href="https://github.com/drpwchen/lecture-to-notes/blob/main/README.zh-TW.md">GitHub 安裝說明</a></li>
+    <li><strong>選一支你有權使用的影片</strong><p>自己的演講、自己錄的示範、開放授權的教學影片。有病人資料的先看<a href="https://github.com/drpwchen/lecture-to-notes/blob/main/README.zh-TW.md#什麼會離開你的電腦">哪些內容會離開電腦</a>。</p></li>
+    <li><strong>交給你的 AI 助理</strong><p>用 Claude Code 或 Codex 打開工具資料夾，貼上這句：</p>
+      <p class="say" id="say">讀 README，把這支影片做成可以點時間碼的中文筆記網頁：（影片路徑）</p><button class="btn ghost" id="copy" type="button">複製這句</button></li>
+  </ol>
+  <div class="course"><div><h3>想有人帶著做：AI 保母班</h3><p>2027 年 1 月 17 日（日）09:30–16:30<br>台北市中正區衡陽路 20 號 3 樓，中華全衡學會主辦</p></div></div>
+  <p class="note">這三份筆記的每一步、設定和花費時間：<a href="https://github.com/drpwchen/lecture-to-notes/tree/main/showcase">製作紀錄</a></p>
+</section>
+
+<section class="wrap" id="credit">
+  <h2>影片來源與授權</h2>
+  <p class="source"><a href="https://www.youtube.com/watch?v=1Eu3AciqStw">LIVE SHOULDER ULTRASOUND WORKSHOP || DR ANKIT SHAH || LABELLED &amp; ANNOTATED VIDEO</a><br>Dr Ankit Shah／Indian Radiologist。授權：<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0（YouTube 標示的創用 CC 姓名標示）</a></p>
+  <p class="source"><a href="https://www.youtube.com/watch?v=JC0zgRAqA5o">IMAGING THE MEDIAN NERVE ON ULTRASOUND | DR ASHWIN LAWANDE</a><br>Dr Ashwin Lawande／Indian Radiologist。授權：<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0（YouTube 標示的創用 CC 姓名標示）</a></p>
+  <p class="source"><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8553233/">A Stepwise Guide to Performing Shoulder Ultrasound: The ABSIS Protocol（Video 1）</a><br>Selame LA, Matsas B, Krauss B, Goldsmith AJ, Shokoohi H，Cureus 2021;13(9):e18354。授權：<a href="https://creativecommons.org/licenses/by/3.0/">CC BY（期刊開放取用文章）</a></p>
+  <p class="note">超音波畫面全部取自原影片，沒有用 AI 生成，只有裁切和縮小。講者與原機構未參與製作，也未背書本站。首頁的動態片段截自第三支影片，去除聲音、縮小尺寸。</p>
+</section>
+</main>
+<footer class="wrap foot"><p><a href="https://github.com/drpwchen/lecture-to-notes">lecture-to-notes</a> · 作者 <a href="https://drpwchen.com/">drpwchen.com</a></p></footer>
+<script src="assets/landing.js"></script>
+</body>
+</html>

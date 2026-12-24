@@ -19,6 +19,7 @@ import subprocess
 import sys
 import zlib
 from html.parser import HTMLParser
+from urllib.parse import quote
 
 import pytest
 
@@ -123,6 +124,14 @@ def test_no_executable_or_fetching_markup(exported):
     assert not any("refresh" in (a.get("http-equiv") or "").lower() for a in head_meta)
     assert sum(1 for t, _ in p.tags if t == "style") == 1   # the viewer's own
     for tag, attrs in p.tags:
+        if tag == "svg":      # only the viewer's own line icons; never from note text
+            assert attrs == {"class": "ico", "viewbox": "0 0 24 24", "aria-hidden": "true"}
+            continue
+        if tag == "link":     # the page's own icon, exactly one, a file beside the page
+            assert attrs == {"rel": "icon", "type": "image/svg+xml",
+                             "href": quote("影片筆記整合/媒體/icon.svg", safe="/")}
+            assert sum(1 for t, _ in p.tags if t == "link") == 1
+            continue
         assert tag not in {"iframe", "object", "embed", "svg", "math", "form",
                            "base", "link", "noscript", "textarea"}, tag
         for name, value in attrs.items():
@@ -242,7 +251,7 @@ def test_browser_runs_viewer_and_no_payload(exported, browser):
     assert page.evaluate("document.querySelectorAll('#search-results [onerror]').length") == 0
     # ...and a timecode pill drives the player
     page.click("a.ts >> nth=0")
-    assert "talk.mp4" in page.inner_text("#now")
+    assert page.evaluate("[player.file, player.wanted]") == ["talk.mp4", 5]
     # viewer.js's own second check on media URLs (a hand-edited TIMELINE)
     for bad in ("javascript:x", "c|/Windows/x.mp4", "C:/x.mp4", "/abs.mp4", "//h/x.mp4",
                 "\\\\srv\\x.mp4", " java\tscript:x"):

@@ -1,0 +1,10 @@
+[{"seg":1,"start":"00:00","end":"02:12","slug":"biceps","title_zh":"肱二頭肌長頭","region":"前側","type":"us-demo"},
+ {"seg":2,"start":"02:12","end":"04:48","slug":"subscapularis","title_zh":"肩胛下肌","region":"前側","type":"us-demo"},
+ {"seg":3,"start":"04:48","end":"07:05","slug":"cal-acj","title_zh":"喙肩韌帶與肩鎖關節","region":"前側","type":"us-demo"},
+ {"seg":4,"start":"07:05","end":"11:45","slug":"supraspinatus-long","title_zh":"棘上肌長軸","region":"外側","type":"us-demo"},
+ {"seg":5,"start":"11:45","end":"13:21","slug":"cuff-short","title_zh":"旋轉肌袖短軸與三個骨面","region":"外側","type":"us-demo"},
+ {"seg":6,"start":"13:21","end":"14:56","slug":"rotator-interval","title_zh":"旋轉肌間隙","region":"外側","type":"us-demo"},
+ {"seg":7,"start":"14:56","end":"18:55","slug":"posterior-cuff","title_zh":"後側肌腹：棘上肌、棘下肌、小圓肌","region":"後側","type":"us-demo"},
+ {"seg":8,"start":"18:55","end":"20:46","slug":"posterior-gh","title_zh":"盂肱關節後隱窩","region":"後側","type":"us-demo"},
+ {"seg":9,"start":"20:46","end":"23:38","slug":"suprascapular-nerve","title_zh":"肩胛上神經的兩個切迹","region":"後側","type":"us-demo"},
+ {"seg":10,"start":"23:38","end":"25:50","slug":"dynamic","title_zh":"動態檢查與整體順序","region":"動態","type":"us-demo"}]

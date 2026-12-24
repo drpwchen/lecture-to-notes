@@ -64,6 +64,13 @@ def load_cfg(path):
     loaded config.yaml instead (WP-V finding C1: wrong config file + wrong
     engine provenance). A directory argument still means "<dir>/config.yaml".
     """
+    if path is None:
+        # Nobody named a file. A fresh install has no config.yaml yet, and that means
+        # "the defaults" (RapidOCR), not a dead stage; only a NAMED file must exist.
+        default = os.path.join(HERE, "..", "config.yaml")
+        if not os.path.isfile(default):
+            return {}
+        path = default
     p = os.path.abspath(path)
     try:
         if os.path.isdir(p):
@@ -172,7 +179,8 @@ def run_surya(surya_python, image_paths, timeout_s):
 def main():
     ap = argparse.ArgumentParser(description="Stage B2: Surya OCR with routing + RapidOCR fallback")
     ap.add_argument("out_dir")
-    ap.add_argument("--config", default=os.path.join(HERE, "..", "config.yaml"))
+    ap.add_argument("--config", default=None,
+                    help="config file (default: config.yaml next to scripts/, if there is one)")
     ap.add_argument("--surya-python", default=None)
     ap.add_argument("--conf-threshold", type=float, default=None)
     ap.add_argument("--timeout", type=int, default=None,

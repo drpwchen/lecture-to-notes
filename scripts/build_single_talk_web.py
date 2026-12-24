@@ -48,6 +48,7 @@ the plan is safe. --export runs export_web.py at the end (only sensible once the
 L3 files exist).
 """
 import argparse
+import html
 import json
 import os
 import re
@@ -171,6 +172,27 @@ def slice_l2(transcript, start, end):
             for b, txts in sorted(buckets.items())]
 
 
+def load_cues(course):
+    """captions.json (captions.py merge) -> its cues, or [] when the talk has none."""
+    path = contained_path(course, "captions.json")
+    if not os.path.isfile(path):
+        return []
+    with open(path, encoding="utf-8") as fh:
+        cues = json.load(fh)
+    if not isinstance(cues, list) or not all(
+            isinstance(c, dict) and isinstance(c.get("start"), (int, float))
+            and isinstance(c.get("text"), str) and isinstance(c.get("tr"), str) for c in cues):
+        raise SystemExit(f"ERROR: {path} is not what captions.py merge writes")
+    return cues
+
+
+def slice_cues(cues, start, end, lang):
+    """One bullet per cue: the translation, then the speaker's own words under it."""
+    return [f"- `(V1 {fmt_mmss(c['start'])})` {html.escape(c['tr'].strip(), quote=False)} "
+            f'<span class="orig" lang="{lang}">{html.escape(c["text"].strip(), quote=False)}</span>'
+            for c in cues if start <= c["start"] < end]
+
+
 WRITTEN = []   # files this run actually wrote (for provenance.json)
 
 
@@ -200,6 +222,8 @@ def main():
     ap.add_argument("--date", default=None, help="course date, shown in the HUB")
     ap.add_argument("--course-type", default=None,
                     help="manifest course_type (default: most common plan row type)")
+    ap.add_argument("--caption-lang", default="en",
+                    help="language of the original words in captions.json (default: en)")
     ap.add_argument("--hub-slug", default="index",
                     help="ASCII slug for the _HUB_<slug>.md filename (default: index)")
     ap.add_argument("--no-overview", action="store_true",
@@ -208,6 +232,8 @@ def main():
     ap.add_argument("--export", action="store_true",
                     help="run export_web.py afterwards (needs the L3 files written first)")
     A = ap.parse_args()
+    if not re.fullmatch(r"[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*", A.caption_lang):
+        ap.error(f"--caption-lang: not a language tag: {A.caption_lang}")
 
     course = os.path.abspath(A.course)
     tpath = contained_path(course, "transcript.json")
@@ -224,6 +250,7 @@ def main():
     name = A.name or os.path.basename(course)
     os.chdir(course)
 
+    cues = load_cues(course)
     # tail-coverage check: a plan that stops early silently drops the end of the talk
     t_end = max((t["end"] for t in transcript), default=0)
     if t_end - rows[-1]["end"] > 60:
@@ -264,15 +291,18 @@ def main():
 
     n_bullets = 0
     for r in rows:
-        bullets = slice_l2(transcript, r["start"], r["end"])
+        bullets = (slice_cues(cues, r["start"], r["end"], A.caption_lang) if cues
+                   else slice_l2(transcript, r["start"], r["end"]))
         n_bullets += len(bullets)
         if not bullets:
             print(f"WARNING: seg {r['seg']:02d} {r['slug']} has no transcript text "
                   f"in {fmt_mmss(r['start'])}–{fmt_mmss(r['end'])}")
         l2 = (f"---\ntags: [lecture/L2]\n---\n\n"
               f"# L2 {r['title_zh']} 逐字稿\n\n"
-              f"> [!info] 本機 whisper 轉錄，==未經人工逐字校對==；"
-              f"英文術語有辨識誤差，正確用詞以整理稿為準。\n\n"
+              + ("> [!info] 語音辨識逐句對照：上行中文翻譯、下行原文；正確用詞以整理稿為準。\n\n"
+                 if cues else
+                 "> [!info] 本機 whisper 轉錄，==未經人工逐字校對==；"
+                 "英文術語有辨識誤差，正確用詞以整理稿為準。\n\n")
               + "\n".join(bullets) + "\n")
         write_once(contained_path(course, "L2", f"L2_seg{r['seg']:02d}_{r['slug']}.md"),
                    l2, A.force)

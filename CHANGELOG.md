@@ -3,6 +3,68 @@
 All notable changes to this project are documented here. This project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.14.0] — 2026-12-24 — Publish a page: online player, bilingual captions, a gallery of real output
+
+Made while turning three openly licensed ultrasound videos into the example pages in
+`showcase/`. Everything the pages needed and the tool could not do was added to the tool.
+
+### Added
+
+- **Example gallery** (`showcase/`): three pages built from CC BY videos, a front page with
+  search across all three, the inputs that made them, and a GitHub Pages workflow.
+  `tools/build_showcase.py` rebuilds it.
+- **`export_web.py --publish DIR`** writes a page meant for the web: `index.html` + `media/`
+  with figures only. The recording, markdown copies and debug files stay home. The player
+  uses the online copy named in `<lecture_dir>/source.json` (YouTube, or an https media
+  file), and the author, licence and changes are printed on the page. `--site-url`,
+  `--og-image`, `--description` fill the link-preview tags; `--parent-link` adds a way back.
+- **Online playback in the viewer.** YouTube is driven through its embed by postMessage: no
+  YouTube script is loaded into the page, nothing is requested from YouTube before play is
+  pressed, and the Content-Security-Policy names that one frame origin only.
+- **Bilingual captions** (`captions.py prepare` / `merge`): the transcript is cut into
+  sentence-sized cues, Stage F translates them, and the viewer shows the current sentence
+  under the video, translation over original. The transcript panel becomes line by line in
+  both languages. Mis-heard words are corrected through a reviewed list with a reason each;
+  `transcript.json` is never changed, and a missing or unknown line stops the merge. A line
+  the recogniser made up over silence or music can be dropped, also with a reason.
+- **`grab_frames.py`** takes the exact seconds a note needs from the recording (with crop and
+  mask), for hands-on demos where one frame every N seconds misses the moment.
+- **Figures are links**: a figure with a known time shows it, and pressing it plays that second.
+- Dark mode (follows the system, with a switch), keyboard control (`/` search, space, arrows,
+  `n`/`p` for the next or previous note), and `#t=SECONDS` links.
+
+### Changed
+
+- **The gallery is the default output.** How its notes are written is now part of the Stage F
+  contract, and bilingual captions (foreign-language talks) and exact frames (hands-on demos)
+  are defaults instead of options.
+- **The viewer was redrawn so that it needs no explaining.** The first screen has one main
+  button (start from segment 1, or continue where you stopped). Video on the left, notes on
+  the right; the transcript is a tab, the segment list opens from the title, and everything
+  used rarely moved into a "更多" menu with words instead of icons. The whole note is
+  clickable, each segment ends with a button to the next, and a figures-only view is there
+  for revising. On a phone one play button stays under the thumb.
+- A plain export and a `--publish` page share the same CSS, JS and markup; a test compares them.
+- Search also finds what has no time code of its own: corrections, citations, figure captions.
+- Scrolling away from the playing note no longer snaps back; a button returns to it.
+- The course page shows a picture per segment and puts the whole-talk overview first. The
+  overview has no transcript of its own, so its notes now take the full height.
+
+### Fixed
+
+- **A segment's length ran into the next segment** (2:12 shown as 2:55), because it was added
+  up from the notes' start times. A one-recording lecture now uses the plan's own range, and a
+  time link opens the segment that contains that second.
+- **Pressing a second time code while the recording was still loading went back to the first.**
+- **`ocr_surya.py` stopped with "config file not found" on a fresh clone.** Without a
+  `config.yaml` it now uses the defaults, like the other stages; a file named with `--config`
+  must still exist.
+- **A recording without a sound track failed to convert.** Silent ultrasound clips now export.
+
+### Removed
+
+- The old viewer screenshots in the README, which came from a workshop recording. The new ones
+  come from the openly licensed examples.
 ## [0.13.1] — 2026-12-24 — Screenshot fix
 
 ### Fixed

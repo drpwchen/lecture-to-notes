@@ -58,6 +58,11 @@ Usage:
   # --no-compress : ship video streams as-is (old default). Compression is ON by default.
   # --codec    : hevc (default, smallest) or h264 (universal playback, for sharing).
   # --crf      : quality. Default 24 for hevc, 18 for h264 (≈ visually lossless each).
+  # --publish DIR : a page for the web instead: DIR/index.html + DIR/media/ (figures only).
+  #              No recording, markdown, PDF or debug file is copied; the player uses the
+  #              online copy named in <course>/source.json (YouTube or an https .mp4, see
+  #              online_media.py), whose credit and licence are printed on the page.
+  # --site-url / --og-image / --description : link-preview tags for a published page.
   # --remux    : force ALL clips through ffmpeg.   --no-remux : ship originals untouched.
 
 Requires pandoc + ffmpeg/ffprobe on PATH (checked up front, before any work).
@@ -72,14 +77,20 @@ sys.path.insert(0, HERE)
 from _common import (UnsafePathError, atomic_write_json, contained_path, die_on_unsafe_path,
                      is_within, load_config, require_binaries, safe_basename)
 # Untrusted-content boundary (0.8.0): note/transcript/OCR text is data, never markup.
-from _html_safety import csp_meta, is_safe_relative_url, json_for_script, sanitize_fragment
+from online_media import SourceError, csp_sources, load_source
+from _html_safety import csp_meta, is_safe_link, is_safe_relative_url, json_for_script, sanitize_fragment
 
 # Versioning — manifest schema is ADDITIVE ONLY (never remove/rename a field) so any
 # future viewer reads any past manifest, and any deployed HTML keeps working forever.
 # Upgrade path = regenerate from the (standardized) COURSE dir, NOT in-place migration.
-SCHEMA_VERSION = 3          # 2: media_src + version stamps · 3: slide_blocks (slide-layer search)
-VIEWER_VERSION = "layout2/2026.10.13"   # .10.13: untrusted-content boundary (CSP, sanitizer)
+SCHEMA_VERSION = 4          # 4: media_online, captions, credit · 2: media_src + version stamps · 3: slide_blocks (slide-layer search)
+VIEWER_VERSION = "layout2/2026.12.24"   # .12.24: online player, captions, dark mode, clickable figures · .10.13: untrusted-content boundary (CSP, sanitizer)
 
+# Obsidian callout types, in the page's language (an unknown type keeps its own name)
+CALLOUT = {"info": "說明", "note": "備註", "tip": "提示", "warning": "注意", "caution": "注意",
+           "danger": "警告", "important": "重點", "abstract": "摘要", "summary": "摘要",
+           "question": "問題", "example": "例子", "quote": "引用", "todo": "待辦"}
+CALLOUT_ALERT = {"注意", "警告"}     # these, and a plain `> **標題**：…` box (the note's own correction), stand out
 CODEC_LABEL = {"hevc": "H.265", "h264": "H.264"}
 CRF_DEFAULT = {"hevc": 24, "h264": 18}   # measured ≈-equivalents, 2026-08-03
 
@@ -122,6 +133,15 @@ def build_argparser():
     ap.add_argument("--crf", type=int, default=None,
                     help="quality for compression. Default 24 for hevc, 18 for h264 "
                          "(≈ visually lossless each; measured equivalents 2026-08-03).")
+    ap.add_argument("--publish", default=None, metavar="DIR",
+                    help="write a page for the web: DIR/index.html + DIR/media/ (figures only). The "
+                         "recording is not copied; it plays from the online copy in <course>/source.json")
+    ap.add_argument("--site-url", default="", help="with --publish: the https address DIR will have, ending in / "
+                                                   "(link previews need absolute addresses)")
+    ap.add_argument("--og-image", default=None, help="with --publish: link-preview picture (1200x630 JPEG/PNG)")
+    ap.add_argument("--description", default="", help="with --publish: one line for search results and link previews")
+    ap.add_argument("--parent-link", nargs=2, metavar=("HREF", "LABEL"), default=None,
+                    help="with --publish: a link back to the page that lists this one, e.g. ../ 成果展示")
     return ap
 
 
@@ -369,25 +389,23 @@ def pick_hub(course):
 # WP3: course-type badge on the home view. course_type is stamped into the manifest
 # by the batch control plane's course-type tooling (5-type taxonomy) — keep this
 # badge map in sync with it. Missing course_type -> no badge (older manifests).
-_TYPE_BADGE = {
-    "didactic": ("投影片教學", "#2c7a7b"), "us-demo": ("超音波示範", "#1f6f54"),
-    "workshop-paired": ("工作坊", "#c0392b"), "case-discussion": ("案例討論", "#b5651d"),
-    "conference": ("研討會", "#8e44ad"),
-}
+_TYPE_BADGE = {"didactic": "投影片教學", "us-demo": "超音波示範", "workshop-paired": "工作坊",
+               "case-discussion": "案例討論", "conference": "研討會"}
 
 
 def type_badge_html():
     ct = MANIFEST.get("course_type")
     if not ct:
         return ""
-    label, color = _TYPE_BADGE.get(ct, (ct, "#1f6f54"))
+    label = _TYPE_BADGE.get(ct, ct)
     cl = COURSE_NAME.lower()
     if ct == "didactic":
         if "mri" in cl:
-            label, color = "MRI 判讀", "#5b6ee1"
+            label = "MRI 判讀"
         elif re.search(r"x-?ray|x光", cl):
-            label, color = "X 光判讀", "#8a6d3b"
-    return f'<span class="type-badge" style="background:{color}">{esc(label)}</span>'
+            label = "X 光判讀"
+    return f'<span class="type-badge">{esc(label)}</span>'
+
 
 def normalize_segments(segs, course, manifest, hub_text):
     """Input-contract adapter: backfill MISSING fields so old/variant courses (e.g. the
@@ -444,12 +462,10 @@ def order(s): return s.get('display_order', s['seg'])
 def region(s): return s.get('region', '')
 
 
-# ORDER / RANK are built in main(). Continuous 1..N display rank in play order:
-# WP2-2 (2026-07-09) — the DISPLAYED segment number must be this rank, NOT the raw
-# `seg` id, since segments can carry non-monotonic ids after re-segmentation (e.g.
-# 20181028: seg ids …11,16,12,13,14,17,15), which made the home view number jump
-# around even though the ORDER itself was correct. `segid(seg)` (= s{seg}) stays the
-# raw id as the stable nav key; only the label uses RANK.
+# ORDER is built in main(): the segments in play order. The DISPLAYED number (seg_number) is the
+# position in that order, NOT the raw `seg` id, since segments can carry non-monotonic ids after
+# re-segmentation (2026-07-09; e.g. 20181028: seg ids …11,16,12,13,14,17,15), which made the
+# numbers jump around. `segid(seg)` (= s{seg}) stays the raw id as the stable nav key.
 
 
 def zh_slug(s):
@@ -466,6 +482,38 @@ def zh_slug(s):
 # text and rendered as broken images with `images=0`. Group 1 = the embedded
 # filename (with extension); the optional `|123` is Obsidian's display-width spec.
 EMBED_RE = re.compile(r'!\[\[([^\]|]+?\.(?:jpg|jpeg|png|webp))(?:\|\d+)?\]\]', re.I)
+
+
+def figure_times(course):
+    """{image basename: second it was on screen} — figures/figures.json (grab_frames.py)
+    over slides_grounded.json (Stage E). Lets the viewer make a figure clickable."""
+    out = {}
+    try:
+        with open(os.path.join(course, "slides_grounded.json"), encoding="utf-8") as fh:
+            for g in json.load(fh):
+                if g.get("filename") and not g.get("no_audio") and g.get("timestamp_start") is not None:
+                    out[g["filename"]] = float(g["timestamp_start"])
+    except (OSError, ValueError, AttributeError, TypeError):
+        pass
+    try:
+        with open(os.path.join(course, "figures", "figures.json"), encoding="utf-8") as fh:
+            out.update({str(k): float(v) for k, v in json.load(fh).items()})
+    except (OSError, ValueError, AttributeError, TypeError):
+        pass
+    return out
+
+
+def load_captions(course):
+    """captions.json (captions.py merge) as compact rows [start, end, original, translation]."""
+    try:
+        with open(os.path.join(course, "captions.json"), encoding="utf-8") as fh:
+            return [[round(float(c["start"]), 2), round(float(c["end"]), 2), str(c["text"]), str(c.get("tr", ""))]
+                    for c in json.load(fh)]
+    except FileNotFoundError:
+        return []
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        print(f"WARNING: captions.json unusable ({e}) — page has no captions", file=sys.stderr)
+        return []
 
 
 def build_media_map(course, order, by):
@@ -499,7 +547,8 @@ def build_media_map(course, order, by):
                     continue  # already owned by an earlier segment (boundary clip)
                 seq += 1
                 ext = os.path.splitext(fr)[1].lower() or ".jpg"
-                images[fr] = f"{nn:02d}_{zh_slug(title)}_{seq:02d}{ext}"
+                images[fr] = (f"s{nn:02d}-{seq:02d}{ext}" if A.publish     # plain ASCII addresses
+                              else f"{nn:02d}_{zh_slug(title)}_{seq:02d}{ext}")
                 owners[fr] = seg
     notes[os.path.splitext(HUB)[0]] = "00 目錄"
     # Friendly video names are titled after whichever segment "owns" (first
@@ -629,10 +678,20 @@ def preprocess(md, seg):
     # callout header -> bold line; append a blank quote line so a following "> - bullet" list is
     # NOT lazily absorbed into the title paragraph (pandoc would otherwise render bullets as inline text)
     md = re.sub(r'^> \[!(\w+)\]\s*(.*)$',
-                lambda m: f"> **【{m.group(1).upper()}】{(' ' + m.group(2)) if m.group(2) else ''}**\n>",
+                lambda m: f"> **【{CALLOUT.get(m.group(1).lower(), m.group(1).upper())}】{m.group(2) or ''}**\n>",
                 md, flags=re.M)
-    md = EMBED_RE.sub(
-                lambda m: f'<img class="fig" src="{escq(quote(IMG_URL_PREFIX + IMG_MAP.get(m.group(1), m.group(1)), safe="/"))}" loading="lazy">', md)
+    def figure(m):
+        fr = m.group(1)
+        img = (f'<img class="fig" src="{escq(quote(IMG_URL_PREFIX + IMG_MAP.get(fr, fr), safe="/"))}"'
+               f'{IMG_SIZE.get(fr, "")} alt="" loading="lazy">')
+        t = FIG_TIME.get(fr)
+        if t is None or not only_file:      # several clips: the figure's clip is not known here
+            return img
+        return (f'<a class="shot" href="#t={int(t)}" data-file="{escq(only_file)}" data-t="{int(t)}"'
+                f' aria-label="播放 {fmt_clock(t)} 的畫面">{img}'
+                f'<span class="shot-time" aria-hidden="true">{fmt_clock(t)}</span></a>')
+
+    md = EMBED_RE.sub(figure, md)
     # 2026-09-07: the note convention (spec Step 3/4 "two-line caption", every delivered
     # course) is `![[img|600]]` with the `> caption` blockquote on the VERY NEXT line, no
     # blank line. pandoc's markdown keeps `blank_before_blockquote` on, so once the embed
@@ -640,7 +699,7 @@ def preprocess(md, seg):
     # as literal `&gt;` glued to the image (32 in 2026-04-18, 340 in 2019-05-25 …).
     # Insert the blank line here so the caption renders as a real <blockquote>; notes
     # stay untouched and a caption that already has a blank line is unaffected.
-    md = re.sub(r'(<img class="fig"[^\n]*>)\n(?=>)', r'\1\n\n', md)
+    md = re.sub(r'(<(?:img class="fig"|a class="shot")[^\n]*>)\n(?=>)', r'\1\n\n', md)
     # inline prose mentions of a frame-id (e.g. "見 `c04_frame_0003.jpg`") -> friendly name
     md = re.sub(r'c\d+_frame_\d+(?:\.jpg)?',
                 lambda m: IMG_MAP.get(m.group(0) if m.group(0).endswith('.jpg') else m.group(0) + '.jpg', m.group(0)), md)
@@ -654,8 +713,12 @@ def preprocess(md, seg):
         # clickable too, but carry data-time-source="approx" (dashed pill via viewer.css)
         # and a `~` prefix so the reader knows the time is only approximate.
         extra = ' data-time-source="approx" title="時間為約略值（agent 推估）"' if approx else ''
-        return (f'<a class="ts" data-file="{escq(fn)}" data-t="{t}"{extra}>'
-                f'▶ {label} {"~" if approx else ""}{disp}</a>')
+        # one recording in the whole course: "V1" on every pill says nothing
+        lab = "" if len(MEDIA_REL) == 1 else label + " "
+        # the play triangle is drawn by viewer.css: a "▶" character turns into an emoji on iPhones
+        return (f'<a class="ts" data-file="{escq(fn)}" data-t="{t}" href="#t={t}"{extra}'
+                f' aria-label="播放 {escq(lab)}{"約 " if approx else ""}{disp}">'
+                f'{lab}{"~" if approx else ""}{disp}</a>')
 
     def ts_block(m):
         """Parse a whole `(...)` citation into one or more pills.
@@ -793,7 +856,16 @@ def md2html(md, seg=None):
     if escaped:
         print(f"  [sanitize] seg{seg}: {len(escaped)} tag(s) not on the allowlist shown as "
               f"text: {', '.join(sorted(set(escaped))[:8])}", file=sys.stderr)
-    return frag
+    return mark_callouts(frag)
+
+
+def mark_callouts(frag):
+    """A box that opens with a bold title gets a class: "info" for the note's explanations,
+    "alert" for corrections and warnings. A plain quotation stays plain."""
+    def f(m):
+        kind = "info" if m.group(2) and m.group(2) not in CALLOUT_ALERT else "alert"
+        return f'<blockquote class="{kind}">{m.group(1)}'
+    return re.sub(r'<blockquote>(\s*<p><strong>(?:【([^】]{1,20})】)?)', f, frag)
 
 
 def strip_tags(s):
@@ -807,6 +879,9 @@ def strip_tags(s):
 # the matching note_blocks. start_sec from the bullet's own a.ts; bullets without
 # one inherit the previous block (time_source=inherited).
 # ---------------------------------------------------------------------------
+
+TS_LINK = re.compile(r'\s*<a class="ts".*?</a>', re.S)
+
 
 def wrap_section(frag, seg, kind):
     """Inject data-sync-block attrs into each <li>; return (html, blocks). media_file is
@@ -838,7 +913,7 @@ def wrap_section(frag, seg, kind):
             "block_id": bid, "section_id": sid, "chapter_id": sid, "segment_id": segid(seg),
             "media_file": f0, "start_sec": float(st), "end_sec": None,
             "time_source": src, "inherited_from_block_id": inh,
-            "text": strip_tags(window), "section_kind": section_kind, "source_order": state["n"],
+            "text": strip_tags(TS_LINK.sub("", window)), "section_kind": section_kind, "source_order": state["n"],
         })
         a = (f' data-sync-block="{bid}" data-section-id="{sid}" data-chapter-id="{sid}"'
              f' data-segment-id="{segid(seg)}" data-file="{escq(f0)}" data-start="{st}"'
@@ -852,7 +927,8 @@ def move_ts_to_front(frag):
     """For L2 transcript bullets, move the first `<a class="ts">…</a>` to the START of each
     <li> content so the clickable timestamp sits at the sentence's left edge (easier to tap).
     Transcript lists are flat; skip any <li> that contains a nested list to stay safe. Only the
-    DISPLAY order changes — sync blocks/text are untouched."""
+    DISPLAY order changes — sync blocks/text are untouched. The rest of the line is wrapped, so the
+    page can keep the times in a column of their own."""
     def f(m):
         open_tag, body = m.group(1), m.group(2)
         if '<ul' in body or '<ol' in body:
@@ -862,7 +938,7 @@ def move_ts_to_front(frag):
             return m.group(0)
         ts = tsm.group(0).strip()
         rest = (body[:tsm.start()] + body[tsm.end():]).strip()
-        return f'{open_tag}{ts} {rest}'
+        return f'{open_tag}{ts} <div class="line">{rest}</div>'
     return re.sub(r'(<li[^>]*>)(.*?)(?=</li>)', f, frag, flags=re.S)
 
 
@@ -994,6 +1070,13 @@ def build_slide_blocks():
     return out
 
 
+def seg_number(seg):
+    """What the page calls this segment: 1..N in play order. The whole-talk overview has no
+    number, so "共 10 段" ends at 10."""
+    talks = [x for x in ORDER if by[x].get("slug") != "overview"]
+    return str(talks.index(seg) + 1) if seg in talks else ""
+
+
 def build_timeline(src_resolver):
     """Return (sections_wrapped: {sid:html}, timeline_dict).
     src_resolver(filename) -> relative URL for that source video, or None to fall back to
@@ -1063,13 +1146,16 @@ def build_timeline(src_resolver):
             _bf.setdefault(b["media_file"], []).append(b)
         duration_sec = sum(max(x["end_sec"] for x in g) - min(x["start_sec"] for x in g)
                            for g in _bf.values()) if _bf else 0.0
+        span = segment_span(s)
         segments.append({
-            "segment_id": segid(seg), "segment_number": f"seg{RANK[seg]:02d}", "title": disp(s),
+            "range_start": span[0] if span else None, "range_end": span[1] if span else None,
+            "has_transcript": l2 in present, "is_overview": s.get("slug") == "overview",
+            "segment_id": segid(seg), "segment_number": seg_number(seg), "title": disp(s),
             "group": region(s), "group_label": region(s).upper(), "source_order": order(s),
             "media_file": anchor["media_file"] if anchor else (rep_ch["media_file"] if rep_ch else ""),
             "start_sec": anchor["start_sec"] if anchor else (rep_ch["start_sec"] if rep_ch else 0.0),
             "end_sec": rep_ch["end_sec"] if rep_ch else 0.0,
-            "duration_sec": round(duration_sec, 1),
+            "duration_sec": round(span[1] - span[0] if span else duration_sec, 1),
             "media_files": list(by[seg].get('files', [])),
             "summary_section_id": summ, "replay_section_id": rep,
             "summary_first_block_id": next((b["block_id"] for b in all_blocks if b["section_id"] == summ), None) if summ else None,
@@ -1084,6 +1170,7 @@ def build_timeline(src_resolver):
         "media_parts": media_parts, "chapters": chapters, "segments": segments,
         "note_blocks": all_blocks, "slide_blocks": build_slide_blocks(),
         "jump_links": [], "package_profile": "interactive_html",
+        "media_online": MEDIA_ONLINE, "captions": CAPTIONS,
     }
     return sections_wrapped, timeline
 
@@ -1116,6 +1203,24 @@ def render_panels(sections_wrapped, kind):
     return "\n".join(out)
 
 
+def segment_span(s):
+    """(start, end) in seconds from a one-file segment's own `time` ("02:12–04:48"), or None.
+    Timestamped bullets only tell where a note begins, so a length summed from them runs on
+    into the next segment."""
+    m = re.fullmatch(r"\s*(?:(\d+):)?(\d{1,3}):([0-5]\d)\s*[–—~-]\s*(?:(\d+):)?(\d{1,3}):([0-5]\d)\s*",
+                     str(s.get("time") or ""))
+    if not m or len(s.get("files") or []) != 1:
+        return None
+    n = [int(x or 0) for x in m.groups()]
+    a, b = n[0] * 3600 + n[1] * 60 + n[2], n[3] * 3600 + n[4] * 60 + n[5]
+    return (a, b) if b > a else None
+
+
+def play_from(s):
+    """Where opening a segment starts the recording: its own start, not its first timed note."""
+    return s["range_start"] if s["range_start"] is not None and not s["is_overview"] else s["start_sec"]
+
+
 def render_drawer(timeline):
     seg_by_id = {s["segment_id"]: s for s in timeline["segments"]}
     cards, cur = [], None
@@ -1126,56 +1231,143 @@ def render_drawer(timeline):
         grp = s["group_label"] or ""
         if grp != cur:
             cur = grp
-            cards.append(f'<div class="segment-group">{esc(cur)}</div>')
-        kinds = []
-        if s["summary_section_id"]:
-            kinds.append("總整理")
-        kinds.append("逐字索引")
-        dur = s.get("duration_sec") or 0
-        meta = " / ".join(kinds) + (f" · 總長 {fmt_clock(dur)}" if dur else "")
+            if cur and not s["is_overview"]:
+                cards.append(f'<div class="segment-group">{esc(cur)}</div>')
+        dur = 0 if s["is_overview"] else s.get("duration_sec") or 0
         cards.append(
             f'<button class="segment-card" type="button" data-segment-id="{s["segment_id"]}" '
-            f'data-file="{escq(s["media_file"])}" data-t="{s["start_sec"]}">'
-            f'<span class="segment-number">{esc(s["segment_number"])}</span>'
+            f'data-file="{escq(s["media_file"])}" data-t="{play_from(s)}">'
+            f'<span class="segment-number">{esc(s["segment_number"]) or icon("star")}</span>'
             f'<span class="segment-title">{esc(s["title"])}</span>'
-            f'<span class="segment-meta">{esc(meta)}</span></button>')
-    return "\n".join(cards)
+            f'<span class="segment-meta">{fmt_clock(dur) if dur else ""}<span class="seen-mark" hidden>看過</span></span></button>')
+    return "\n".join(cards) + render_credit("drawer")
 
 
 def render_home(timeline):
-    """Landing overview panel: course title + one card per segment (number, total length, and the
-    seg's first summary bullet as a one-line gist). Lives inside summary-pane; shown via
-    body.home-view at startup, dismissed when a seg/card/timestamp is clicked."""
+    """The cover: what this is, one button to start, then the segments and (built by viewer.js from
+    the notes themselves) every screenshot. Shown via body.home-view."""
     segs = timeline["segments"]
-    first_summary = {}
+    first_summary, thumbs = {}, {}
+    for sid, (seg, kind) in sec_meta.items():
+        m = re.search(r'<img class="fig" src="([^"]+)"', raw_frag[sid])
+        if m and (kind == "l3" or segid(seg) not in thumbs):
+            thumbs[segid(seg)] = m.group(1)
     for b in timeline["note_blocks"]:
         if b["section_kind"] == "summary_note":
             first_summary.setdefault(b["segment_id"], b.get("text", ""))
+    talks = [s for s in segs if not s["is_overview"]]
     rows, cur = [], None
-    for seg in ORDER:
-        s = next((x for x in segs if x["segment_id"] == segid(seg)), None)
-        if not s:
-            continue
+    for s in talks:
         grp = s["group_label"] or ""
         if grp != cur:
             cur = grp
             if cur:
-                rows.append(f'<div class="home-group">{esc(cur)}</div>')
+                rows.append(f'<h2 class="home-group">{esc(cur)}</h2>')
         gist = first_summary.get(s["segment_id"], "")
         if len(gist) > 90:
             gist = gist[:90] + "…"
         dur = s.get("duration_sec") or 0
         durtxt = f'<span class="home-dur">{fmt_clock(dur)}</span>' if dur else ""
+        pic = (f'<img src="{thumbs[s["segment_id"]]}" alt="" loading="lazy">'
+               if s["segment_id"] in thumbs else "")
         rows.append(
             f'<button class="home-card" type="button" data-segment-id="{s["segment_id"]}" '
-            f'data-file="{escq(s["media_file"])}" data-t="{s["start_sec"]}">'
-            f'<span class="home-card-head"><span class="home-num">{esc(s["segment_number"])}</span>{durtxt}</span>'
-            f'<span class="home-title">{esc(s["title"])}</span>'
-            f'<span class="home-gist">{esc(gist)}</span></button>')
-    return (f'<section id="home" class="note-panel home-panel">'
-            f'<h1 class="home-course">{esc(COURSE_NAME)}</h1>'
-            f'<div class="home-sub">{type_badge_html()}{esc(COURSE_DATE)} · 共 {len(segs)} 段</div>'
-            f'<div class="home-grid">{"".join(rows)}</div></section>')
+            f'data-file="{escq(s["media_file"])}" data-t="{play_from(s)}">'
+            + (f'<span class="home-thumb">{pic}{durtxt}</span>' if thumbs else "")
+            + f'<span class="home-card-text"><span class="home-title"><span class="home-num">{esc(s["segment_number"])}</span>'
+            f'{esc(s["title"])}</span><span class="home-gist">{esc(gist)}</span>'
+            f'<span class="home-foot">{"" if thumbs else durtxt}<span class="seen-mark" hidden>{icon("check")}看過</span></span></span></button>')
+    facts = [x for x in (esc(COURSE_DATE),
+                         f"影片 {fmt_clock(max(s['range_end'] or 0 for s in segs))}"
+                         if len(timeline["media_parts"]) == 1 and segs and all(s["range_end"] for s in segs) else "",
+                         f"{len(talks)} 段") if x]
+    over = next((s for s in segs if s["is_overview"]), None)
+    cover = (over and thumbs.get(over["segment_id"])) or next((thumbs[s["segment_id"]] for s in talks
+                                                              if s["segment_id"] in thumbs), None)
+    overview = (f'<button class="btn ghost home-card is-overview" type="button" data-segment-id="{over["segment_id"]}" '
+                f'data-file="{escq(over["media_file"])}" data-t="{over["start_sec"]}">先看{esc(over["title"])}</button>') if over else ""
+    return (f'<section id="home" class="note-panel home-panel"><div class="home-hero{"" if cover else " no-cover"}">'
+            + (f'<button class="home-cover" type="button" data-watch tabindex="-1" aria-hidden="true">'
+               f'<img src="{cover}" alt=""></button>' if cover else "")
+            + f'<div class="home-intro"><h1 class="home-course">{esc(COURSE_NAME)}</h1>'
+            f'<div class="home-sub">{type_badge_html()}{" · ".join(facts)}</div>'
+            f'<p class="home-how">{how_line()}</p>'
+            f'<div class="home-actions"><button class="btn" id="home-start" type="button" data-watch>{icon("play")}'
+            f'<span id="home-start-label">從第 1 段開始看</span></button>{overview}</div>'
+            f'<div class="home-progress" id="home-progress" hidden><span id="home-progress-text"></span>'
+            f'<button class="text-btn" id="home-restart" type="button">從頭開始</button></div></div></div>'
+            f'<div class="seg-ctl home-tabs" id="home-tabs" hidden><button type="button" data-home-tab="list" aria-pressed="true">分段看</button>'
+            f'<button type="button" data-home-tab="figs" aria-pressed="false">只看截圖</button></div>'
+            f'<div class="home-grid{"" if thumbs else " no-thumbs"}" id="home-list">{"".join(rows)}</div>'
+            f'<div class="home-figs" id="home-figs" hidden></div>{render_credit()}</section>')
+
+
+def how_line():
+    return "點一條筆記或一張截圖，影片就跳到那一秒。" if IMG_MAP and FIG_TIME else "點一條筆記，影片就跳到那一秒。"
+
+
+def render_credit(where="home"):
+    """Who made the recording, under which licence, that this page changed it, and who made the notes."""
+    made = f"<p>筆記製作：{esc(AUTHOR)}</p>" if AUTHOR else ""
+    if not CREDIT:
+        return f'<div class="credit"{"" if where == "drawer" else " id=" + chr(34) + "credit" + chr(34)}>{made}</div>' if made else ""
+    ext = 'target="_blank" rel="noopener"'
+    title, author = esc(CREDIT.get("title", "")), esc(CREDIT.get("author", ""))
+    link = CREDIT.get("page_url", "")
+    if link.startswith("https://"):
+        title = f'<a href="{escq(link)}" {ext}>{title or "原影片"}</a>'
+    lic = esc(CREDIT.get("license", ""))
+    if lic and CREDIT.get("license_url"):
+        lic = f'<a href="{escq(CREDIT["license_url"])}" {ext}>{lic}</a>'
+    if where == "drawer":
+        return (f'<div class="credit"><p>影片：{author or title}{"｜" + lic if lic else ""}</p>{made}</div>')
+    parts = [f"原影片：{title}"] + ([author] if author else []) + ([f"授權 {lic}"] if lic else [])
+    changes = f'<p>{esc(CREDIT["changes"])}</p>' if CREDIT.get("changes") else ""
+    return f'<div class="credit" id="credit"><p>{"｜".join(parts)}</p>{changes}{made}</div>'
+
+
+ICONS = {   # 24x24 line icons, drawn for this page
+    "search": '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+    "list": '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
+    "more": '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.4"/>',
+    "back": '<path d="M15 5l-7 7 7 7"/>',
+    "next": '<path d="M9 5l7 7-7 7"/>',
+    "down": '<path d="M6 9l6 6 6-6"/>',
+    "up": '<path d="M6 15l6-6 6 6"/>',
+    "play": '<path d="M8 5l11 7-11 7z" fill="currentColor"/>',
+    "pause": '<path d="M8 5v14M16 5v14" stroke-width="3.6"/>',
+    "rewind": '<path d="M5 5v5h5"/><path d="M5.6 10a7.5 7.5 0 1 1-1 5"/>',
+    "check": '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    "star": '<path d="M6 4h12v16l-6-4-6 4z"/>',
+}
+
+
+PAGE_ICON = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path fill="#1f3864" d="M0 0h32v32H0z"/>'
+             '<path fill="#fff" d="M6 8l9 8-9 8zM18 9h9v3h-9zM18 15h9v3h-9zM18 21h6v3h-6z"/></svg>\n')
+
+
+def icon(name):
+    return f'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">{ICONS[name]}</svg>'
+
+
+def head_meta():
+    """The page icon, and the link-preview tags of a published page."""
+    page_icon = f'<link rel="icon" href="{escq(quote(ICON_URL, safe="/"))}" type="image/svg+xml">'
+    if not A.publish:
+        return page_icon
+    d, url = escq(A.description), escq(A.site_url)
+    t = escq(COURSE_NAME)
+    out = [page_icon,
+           f'<meta name="description" content="{d}">' if d else "",
+           f'<meta property="og:title" content="{t}">', '<meta property="og:type" content="article">',
+           '<meta property="og:locale" content="zh_TW">',
+           f'<meta property="og:description" content="{d}">' if d else ""]
+    if url:
+        out += [f'<link rel="canonical" href="{url}">', f'<meta property="og:url" content="{url}">']
+        if A.og_image:
+            out += [f'<meta property="og:image" content="{url}media/og{OG_EXT}">',
+                    '<meta name="twitter:card" content="summary_large_image">']
+    return "".join(out)
 
 
 def make_page(sections_wrapped, timeline, media_root):
@@ -1186,83 +1378,110 @@ def make_page(sections_wrapped, timeline, media_root):
     replay_panels = render_panels(sections_wrapped, 'l2')
     drawer = render_drawer(timeline)
     home_panel = render_home(timeline)
-    head_date = f' · {esc(COURSE_DATE)}' if COURSE_DATE else ''
-    # No author configured -> no footer at all. The author name lives in
-    # config.yaml `export.author` (or --author), never in the source.
-    footer = (f'<footer class="page-foot">{esc(AUTHOR)} 設計 · viewer {VIEWER_VERSION}</footer>'
-              if AUTHOR else '')
+    back = ""
+    if A.parent_link and is_safe_link(A.parent_link[0]):
+        back = (f'<a class="ph-btn ph-back" id="parent-link" href="{escq(A.parent_link[0])}">'
+                f'{icon("back")}<span>{esc(A.parent_link[1])}</span></a>')
+    csp = csp_sources(MEDIA_ONLINE.values())
     # json_for_script: a transcript line reading "</script>" must not end the element.
     script = f"const TIMELINE = {json_for_script(timeline)};\n{JS_LOGIC}"
-    body = f"""<body class="mode-split home-view">
+    seg_end = (f'<nav class="seg-end" aria-label="上一段與下一段">'
+               f'<button class="seg-next" type="button" data-seg-step="1"><span><small>下一段</small><b></b></span>{icon("next")}</button>'
+               f'<button class="text-btn seg-prev" type="button" data-seg-step="-1">{icon("back")}<span>上一段</span></button></nav>')
+    body = f"""<body class="mode-summary home-view drawer-closed">
 <header class="page-head">
-  <div class="ph-meta"><span class="ph-title">{esc(COURSE_NAME)}</span><span class="ph-date">{head_date}</span>{type_badge_html()}</div>
-  <div class="ph-search">
-    <input class="ph-search-input" id="search-input" type="search" placeholder="🔍 搜尋筆記＋投影片（按 / 快速聚焦）" autocomplete="off" spellcheck="false" />
+  {back}<button class="ph-btn ph-back" id="home-btn" data-go-home type="button">{icon("back")}<span>目錄</span></button>
+  <button class="ph-where" id="drawer-toggle" data-toggle-drawer type="button" aria-expanded="false" aria-controls="segment-drawer">
+    <span class="ph-title">{esc(COURSE_NAME)}</span>
+    <span class="ph-seg"><span id="segment-title">段落</span>{icon("down")}</span>
+  </button>
+  <div class="ph-search" id="search-box">
+    <label class="ph-field">{icon("search")}<input class="ph-search-input" id="search-input" type="search" placeholder="搜尋筆記和逐字稿" aria-label="搜尋筆記和逐字稿，中英文都可以" autocomplete="off" spellcheck="false" enterkeyhint="search"></label>
+    <button class="ph-btn" id="search-cancel" type="button">取消</button>
     <div class="search-results" id="search-results"></div>
   </div>
-  <div class="ph-tools">
-    <button class="ph-btn" id="copy-link" type="button" title="複製目前播放位置的連結（?f=影片&t=秒）">🔗</button>
-    <button class="ph-btn" id="font-dec" type="button" title="縮小字體（老花友善）">A−</button>
-    <button class="ph-btn" id="font-inc" type="button" title="放大字體">A＋</button>
-    <button class="ph-btn" id="home-btn" data-go-home type="button" title="回首頁">🏠</button>
-    <button class="ph-btn" id="drawer-toggle" data-toggle-drawer type="button" aria-label="切換 Segments 側欄" title="開合 Segments 側欄">☰</button>
-  </div>
+  <button class="ph-btn" id="search-toggle" type="button" aria-label="搜尋">{icon("search")}</button>
+  <button class="ph-btn" id="more-toggle" type="button" aria-expanded="false" aria-controls="more-menu">{icon("more")}<span>更多</span></button>
 </header>
 <div class="app-v3" data-layout="segment-drawer-right">
-  <section class="video-pane" id="video-pane">
+  <section class="video-pane" id="video-pane" aria-label="影片">
     <div class="float-bar" id="float-bar">
-      <span class="drag-handle" id="drag-handle" title="拖曳移動影片框">⠿ 拖曳移動</span>
-      <button class="float-min" id="video-min-toggle" data-toggle-min type="button" title="縮小／還原影片框">－</button>
+      <span class="drag-handle" id="drag-handle">按住這裡移動</span>
+      <button class="control-button" id="video-min-toggle" data-toggle-min type="button">縮小</button>
+      <button class="control-button" data-toggle-float type="button">放回原位</button>
     </div>
-    <video id="player" controls playsinline preload="metadata"></video>
-    <div class="controls">
-      <button id="video-collapse" class="control-button narrow-only" data-toggle-min type="button" title="收合／展開影片">收合影片</button>
-      <button id="toggle-scroll" class="control-button active" type="button">自動捲動：開</button>
-      <button id="video-float-toggle" class="control-button" data-toggle-float type="button" title="影片框：長條 ↔ 浮動">浮動</button>
+    <div class="player-box" id="player-box"><video id="player" controls playsinline preload="metadata"></video>
+      <button class="player-poster" id="player-poster" type="button" hidden><span class="poster-play">{icon("play")}<span id="poster-label">播放</span></span></button>
+      <p class="player-missing" id="player-missing" hidden></p></div>
+    <div class="caption" id="caption" aria-live="off" hidden></div>
+    <div class="controls" id="controls">
+      <button id="play-main" class="btn" type="button">{icon("play")}<span id="play-main-label">播放影片</span></button>
+      <button id="rewind" class="control-button" type="button">{icon("rewind")}<span>倒退 5 秒</span></button>
+      <button id="play-toggle" class="control-button" type="button">{icon("play")}{icon("pause")}<span id="play-toggle-label">播放</span></button>
+      <button id="caption-toggle" class="control-button" type="button" hidden><b id="caption-mode">中＋原文</b><span>字幕</span></button>
+      <button id="video-collapse" class="control-button narrow-only" data-toggle-min type="button">{icon("up")}<span id="video-collapse-label">收起影片</span></button>
     </div>
-    <div class="now" id="now">選一個 segment 或時間碼開始播放。</div>
-    <span class="rz nw" data-corner="nw" title="拖曳縮放"></span><span class="rz ne" data-corner="ne" title="拖曳縮放"></span>
-    <span class="rz sw" data-corner="sw" title="拖曳縮放"></span><span class="rz se" data-corner="se" title="拖曳縮放"></span>
+    <div class="now" id="now" hidden></div>
+    <nav class="seg-map" id="seg-map" aria-label="整支影片的進度" hidden><div class="seg-map-head"><span id="seg-map-text"></span></div>
+      <div class="seg-map-row"><button class="control-button" type="button" data-seg-step="-1">{icon("back")}<span>上一段</span></button>
+      <div class="seg-map-bars" id="seg-map-bars"></div>
+      <button class="control-button" type="button" data-seg-step="1"><span>下一段</span>{icon("next")}</button></div></nav>
+    <span class="rz nw" data-corner="nw"></span><span class="rz ne" data-corner="ne"></span>
+    <span class="rz sw" data-corner="sw"></span><span class="rz se" data-corner="se"></span>
   </section>
-  <div class="col-resizer" id="col-resizer" aria-label="調整影片寬度"></div>
+  <div class="col-resizer" id="col-resizer" title="拖曳調整寬度"></div>
   <main class="note-workspace">
     <div class="note-toolbar">
-      <div class="title" id="segment-title">Segment</div>
-      <div class="modebar">
-        <button type="button" data-mode="split" class="active">同顯</button>
-        <button type="button" data-mode="summary">總整理</button>
-        <button type="button" data-mode="replay">逐字稿</button>
+      <div class="seg-ctl modebar">
+        <button type="button" data-mode="summary" aria-pressed="true">筆記</button>
+        <button type="button" data-mode="replay" aria-pressed="false">逐字稿</button>
       </div>
+      <p class="hint" id="hint">{how_line()}</p>
     </div>
     <div class="split-notes">
       <section class="note-half summary-pane" id="summary-pane">
-        <div class="pane-label">SUMMARY / 總整理</div>
-        <div id="summary-empty" class="empty-panel">這個 segment 沒有總整理區塊。</div>
+        <div class="pane-label">筆記</div>
+        <div id="summary-empty" class="empty-panel">這一段沒有整理好的筆記，請看逐字稿。</div>
         {home_panel}
         {summary_panels}
+        {seg_end}
       </section>
-      <div class="split-resizer" id="split-resizer" aria-label="調整總整理與逐字稿高度"></div>
+      <div class="split-resizer" id="split-resizer" title="拖曳調整高度"></div>
       <section class="note-half replay-pane" id="replay-pane">
-        <div class="pane-label">REPLAY / 逐字稿索引</div>
-        <div id="replay-empty" class="empty-panel">這個 segment 沒有逐字稿索引。</div>
+        <div class="pane-label">逐字稿</div>
+        <div id="replay-empty" class="empty-panel">這一段沒有逐字稿。</div>
         {replay_panels}
+        {seg_end}
       </section>
     </div>
+    <button class="follow-pill" id="follow-pill" type="button" hidden>回到正在講的地方</button>
   </main>
-  <aside class="segment-drawer" id="segment-drawer">
-    <div class="drawer-head"><strong>Segments</strong></div>
+  <aside class="segment-drawer sheet" id="segment-drawer" aria-label="所有段落">
+    <div class="sheet-head"><strong>所有段落</strong><button class="text-btn" type="button" data-close-sheet>關閉</button></div>
     {drawer}
   </aside>
 </div>
-{footer}
+<div class="scrim" id="scrim"></div>
+<section class="more-menu sheet" id="more-menu" role="dialog" aria-label="更多">
+  <div class="sheet-head"><strong>更多</strong><button class="text-btn" type="button" data-close-sheet>關閉</button></div>
+  <button class="row lesson-only" id="copy-link" type="button">複製這一秒的連結</button>
+  <a class="row lesson-only" id="open-source" target="_blank" rel="noopener" hidden>到 YouTube 看這一秒</a>
+  <button class="row switch lesson-only" id="toggle-scroll" type="button" role="switch" aria-checked="true"><span>筆記跟著影片走</span><i></i></button>
+  <button class="row switch lesson-only wide-only" id="split-toggle" type="button" role="switch" aria-checked="false"><span>筆記和逐字稿一起看</span><i></i></button>
+  <button class="row switch lesson-only wide-only" id="video-float-toggle" data-toggle-float type="button" role="switch" aria-checked="false"><span>影片縮成小視窗</span><i></i></button>
+  <div class="row"><span>字的大小</span><span class="stepper"><button id="font-dec" type="button">小一點</button><button id="font-inc" type="button">大一點</button></span></div>
+  <div class="row"><span>畫面顏色</span><span class="seg-ctl" id="theme-toggle"><button type="button" data-theme-set="auto">自動</button><button type="button" data-theme-set="light">淺色</button><button type="button" data-theme-set="dark">深色</button></span></div>
+  <p class="row keys lesson-only">鍵盤：空白鍵播放或暫停，左右鍵前後 5 秒，N 下一條，P 上一條，/ 搜尋</p>
+</section>
+<div class="toast" id="toast" role="status"></div>
 <script>{script}</script>
 </body>"""
     # CSP pins the one inline script by hash and allows no network fetches, so
     # markup that slips past sanitize_fragment still cannot run or phone home.
     return (f'<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">'
-            f'{csp_meta(script)}'
+            f'{csp_meta(script, frame_src=csp["frame"], media_src=csp["media"])}'
             f'<meta name="viewport" content="width=device-width,initial-scale=1">'
-            f'<title>{esc(COURSE_NAME)} — 影片筆記整合</title><style>{CSS}</style></head>\n{body}\n</html>')
+            f'<title>{esc(COURSE_NAME)} — 影片筆記整合</title>{head_meta()}<style>{CSS}</style></head>\n{body}\n</html>')
 
 
 # ---------------------------------------------------------------------------
@@ -1398,6 +1617,7 @@ def copy_images():
     for fr, friendly in IMG_MAP.items():
         sp = resolve_image_src(fr, IMG_OWNER.get(fr))
         if sp:
+            # copy() not copy2(): a published figure carries no source timestamps
             shutil.copy(sp, contained_path(MEDIA_IMG, friendly, what="image name"))
 
 
@@ -1446,7 +1666,10 @@ def encode_one(src, out):
     # `0:v:0?` — optional: an audio-only source (e.g. a phone voice memo
     # .m4a) has no video stream and a hard `0:v:0` map made ffmpeg refuse the
     # whole file, leaving the recording unresolved (exists:false) in the export.
-    cmd = [FFMPEG, "-y", "-i", src, "-map", "0:v:0?", "-map", "0:a:0", "-sn"] + vcodec + acodec + [out]
+    # "" = known to be silent (ultrasound clips often are); a failed probe is None and still
+    # demands the audio track, so sound is never dropped unnoticed.
+    amap = [] if aud == "" else ["-map", "0:a:0"]
+    cmd = [FFMPEG, "-y", "-i", src, "-map", "0:v:0?"] + amap + ["-sn"] + vcodec + (acodec if amap else []) + [out]
     r = subprocess.run(cmd, capture_output=True)
     if r.returncode == 0:
         return True
@@ -1471,8 +1694,9 @@ def output_ok(out, src):
     """Resumable cache check: a prior good output exists?"""
     if not os.path.exists(out):
         return False
-    if audio_codec_or_unknown(out, PROBE_PROBLEMS) not in WEB_AUDIO:  # old AC-3 'copy' output → re-do
-        return False
+    aud = audio_codec_or_unknown(out, PROBE_PROBLEMS)
+    if aud not in WEB_AUDIO and not (aud == "" and audio_codec_or_unknown(src, PROBE_PROBLEMS) == ""):
+        return False      # old AC-3 'copy' output, or a copy that lost its sound → re-do
     if A.compress and os.path.getsize(out) > os.path.getsize(src) * 0.85:   # not actually compressed
         return False
     return True
@@ -1676,7 +1900,7 @@ def convert_videos(refs):
              if not _served_from_support(fn)
              and (A.remux or A.compress or needs_remux(fn)
                  or audio_codec_or_unknown(media_abspath(fn),
-                                           PROBE_PROBLEMS) not in WEB_AUDIO)]
+                                           PROBE_PROBLEMS) not in WEB_AUDIO | {""})]
     for i, fn in enumerate(needs, 1):
         src = media_abspath(fn)
         out = contained_path(MEDIA_VID, VID_MAP[fn], what="clip name")
@@ -1812,10 +2036,11 @@ def write_share_readme(refs, remuxed):
 @die_on_unsafe_path
 def main(argv=None):
     global A, AUTHOR, COURSE, COURSE_ROOT, COURSE_NAME, COURSE_DATE, MANIFEST, MEDIA_REL, MANIFEST_PATH
-    global HUB, hub_fm, segs, by, ORDER, RANK
+    global HUB, hub_fm, segs, by, ORDER
     global SUPPORT, HTML_OUT, MEDIA_IMG, MEDIA_VID, MD_OUT, PDF_OUT
-    global IMG_URL_PREFIX, VID_URL_PREFIX, FIGURE_ROOTS
+    global IMG_URL_PREFIX, VID_URL_PREFIX, FIGURE_ROOTS, ICON_URL
     global IMG_MAP, VID_MAP, NOTE_MAP, IMG_OWNER, NOTE_BY_KINDSEG
+    global MEDIA_ONLINE, CREDIT, CAPTIONS, FIG_TIME, IMG_SIZE, OG_EXT
     global CSS, JS_LOGIC, PROBE_PROBLEMS
 
     A = build_argparser().parse_args(argv)
@@ -1825,7 +2050,7 @@ def main(argv=None):
         A.crf = CRF_DEFAULT[A.codec]
     # Preflight before any work: a course half-exported because pandoc is missing
     # is worse than a clear refusal on line one.
-    require_binaries(PANDOC, FFMPEG, FFPROBE)
+    require_binaries(*((PANDOC,) if A.publish else (PANDOC, FFMPEG, FFPROBE)))
     PROBE_PROBLEMS = []
 
     COURSE = A.course
@@ -1886,10 +2111,23 @@ def main(argv=None):
     sup_base = os.path.basename(SUPPORT.rstrip("/\\"))
     IMG_URL_PREFIX = sup_base + "/媒體/圖片/"   # relative to the HTML at the course root
     VID_URL_PREFIX = sup_base + "/媒體/影片/"
+    ICON_URL = sup_base + "/媒體/icon.svg"
     # Ordered figure roots. `figures/` is the staging root a repair run can
     # populate to pin one generation; `_L1/figures/` is where build_L1 writes.
     FIGURE_ROOTS = [os.path.join(COURSE, "figures"),
                     os.path.join(COURSE, "_L1", "figures")]
+
+    MEDIA_ONLINE, CREDIT, OG_EXT = {}, {}, ""
+    CAPTIONS, FIG_TIME, IMG_SIZE = load_captions(COURSE), figure_times(COURSE), {}
+    try:
+        source = load_source(COURSE)
+    except SourceError as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        sys.exit(2)
+    if source:
+        CREDIT = source["credit"]
+    if A.publish:
+        prepare_publish(source)
 
     segs, changed = normalize_segments(segs, COURSE, MANIFEST, hub_fm)
     if changed:
@@ -1905,19 +2143,24 @@ def main(argv=None):
         safe_basename(str(s.get('slug')), what=f"segments.json seg {s.get('seg')} slug")
     by = {s['seg']: s for s in segs}
     ORDER = [s['seg'] for s in sorted(segs, key=order)]
-    RANK = {seg: i + 1 for i, seg in enumerate(ORDER)}
 
     IMG_MAP, VID_MAP, NOTE_MAP, IMG_OWNER = build_media_map(COURSE, ORDER, by)
     NOTE_BY_KINDSEG = build_note_by_kindseg(NOTE_MAP)
 
+    os.makedirs(MEDIA_IMG, exist_ok=True)
+    copy_images()
+    IMG_SIZE = image_sizes()
     render_sections()
     CSS = read_asset("viewer.css")
     JS_LOGIC = read_asset("viewer.js")
 
-    for d in (MEDIA_IMG, MEDIA_VID, MD_OUT, PDF_OUT):
+    if A.publish:
+        return write_published()
+
+    for d in (MEDIA_VID, MD_OUT, PDF_OUT):
         os.makedirs(d, exist_ok=True)
 
-    copy_images()
+    write_icon()
     copy_notes()
 
     refs = sorted({fn for s in segs for fn in s.get('files', [])})
@@ -2009,6 +2252,74 @@ def main(argv=None):
     write_share_readme(refs, set(remuxed) | set(moved))
     _record_export_provenance(seg_path, manifest_path, refs, remuxed, moved)
     return 0
+
+
+def prepare_publish(source):
+    """--publish: check there is something online to play, and point the outputs at DIR."""
+    global SUPPORT, HTML_OUT, MEDIA_IMG, IMG_URL_PREFIX, ICON_URL, OG_EXT
+    clips = [c for c in MEDIA_REL]
+    if not source or len(clips) != 1:
+        print("ERROR: --publish needs <course>/source.json naming the online copy of the recording "
+              f"(see online_media.py), and a course with exactly one recording; found {len(clips)}. "
+              "The recording itself is never copied into a published page.", file=sys.stderr)
+        sys.exit(2)
+    if A.site_url and not re.match(r"^https://[^\s\"'<>]+/$", A.site_url):
+        print("ERROR: --site-url must start with https:// and end with /", file=sys.stderr)
+        sys.exit(2)
+    if A.og_image:
+        OG_EXT = os.path.splitext(A.og_image)[1].lower()
+        if OG_EXT not in (".jpg", ".jpeg", ".png") or not os.path.isfile(A.og_image):
+            print(f"ERROR: --og-image must be an existing .jpg or .png: {A.og_image}", file=sys.stderr)
+            sys.exit(2)
+    MEDIA_ONLINE[clips[0]] = source["online"]
+    SUPPORT = os.path.abspath(A.publish)
+    HTML_OUT = os.path.join(SUPPORT, "index.html")
+    MEDIA_IMG = os.path.join(SUPPORT, "media")
+    IMG_URL_PREFIX = "media/"
+    ICON_URL = "media/icon.svg"
+
+
+def write_icon():
+    with open(contained_path(os.path.dirname(HTML_OUT), *ICON_URL.split("/")), "w",
+              encoding="utf-8", newline="\n") as fh:
+        fh.write(PAGE_ICON)
+
+
+def image_sizes():
+    """{embed name: ' width="W" height="H"'} so the page does not jump while figures load.
+    Without Pillow the attributes are left out."""
+    try:
+        from PIL import Image
+    except ImportError:
+        return {}
+    out = {}
+    for fr, friendly in IMG_MAP.items():
+        try:
+            with Image.open(os.path.join(MEDIA_IMG, friendly)) as im:
+                out[fr] = f' width="{im.width}" height="{im.height}"'
+        except OSError:
+            pass
+    return out
+
+
+def write_published():
+    """DIR/index.html + DIR/media/: nothing else, and nothing that names this computer."""
+    if A.og_image:
+        shutil.copy(A.og_image, os.path.join(MEDIA_IMG, "og" + OG_EXT))
+    sw, tl = build_timeline(lambda fn: None)
+    page = make_page(sw, tl, ".")
+    with open(HTML_OUT, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(page)
+    write_icon()
+    keep = set(IMG_MAP.values()) | {"og" + OG_EXT, "icon.svg"}
+    stale = sorted(set(os.listdir(MEDIA_IMG)) - keep)
+    print(f"OK published page ({VIEWER_VERSION}) -> {HTML_OUT}")
+    print(f"  segments={len(tl['segments'])} note_blocks={len(tl['note_blocks'])} captions={len(CAPTIONS)} "
+          f"figures={len(IMG_MAP)} size={_human(_dir_size(SUPPORT))}")
+    if stale:
+        print(f"  ⚠️ {len(stale)} file(s) in media/ are not used by this page (left from an earlier "
+              f"export?): {', '.join(stale[:8])}", file=sys.stderr)
+    return check_embeds()
 
 
 def _record_export_provenance(seg_path, manifest_path, refs, remuxed, moved):

@@ -1,0 +1,134 @@
+[
+ {
+  "id": 2,
+  "from": "Villeparle",
+  "to": "Vile Parle",
+  "why": "孟買地名 Vile Parle West"
+ },
+ {
+  "id": 7,
+  "from": "bicepital",
+  "to": "bicipital",
+  "why": "辨識拼錯"
+ },
+ {
+  "id": 21,
+  "from": "muscular tenderness junction",
+  "to": "musculotendinous junction",
+  "why": "辨識聽錯"
+ },
+ {
+  "id": 25,
+  "from": "bicepital",
+  "to": "bicipital",
+  "why": "辨識拼錯"
+ },
+ {
+  "id": 27,
+  "from": "coracoid processes",
+  "to": "coracoid process is",
+  "why": "process is 誤辨為 processes"
+ },
+ {
+  "id": 30,
+  "from": "muscular tenderness junction",
+  "to": "musculotendinous junction",
+  "why": "辨識聽錯"
+ },
+ {
+  "id": 38,
+  "from": "and the long axis",
+  "to": "in the long axis",
+  "why": "in 誤辨為 and"
+ },
+ {
+  "id": 40,
+  "from": "multipenate",
+  "to": "multipennate",
+  "why": "辨識拼字"
+ },
+ {
+  "id": 46,
+  "from": "multipenate",
+  "to": "multipennate",
+  "why": "辨識拼字"
+ },
+ {
+  "id": 76,
+  "from": "crass",
+  "to": "Crass",
+  "why": "人名姿勢"
+ },
+ {
+  "id": 79,
+  "from": "grasp position",
+  "to": "Crass position",
+  "why": "辨識聽錯"
+ },
+ {
+  "id": 86,
+  "from": "subdeltite",
+  "to": "subdeltoid",
+  "why": "辨識聽錯"
+ },
+ {
+  "id": 95,
+  "from": "and the long axis",
+  "to": "in the long axis",
+  "why": "in 誤辨為 and"
+ },
+ {
+  "id": 107,
+  "from": "febrile",
+  "to": "fibrillar",
+  "why": "辨識聽錯"
+ },
+ {
+  "id": 112,
+  "from": "and the short axis",
+  "to": "in the short axis",
+  "why": "in 誤辨為 and"
+ },
+ {
+  "id": 115,
+  "from": "capillite",
+  "to": "cephalad",
+  "why": "重聽為 cephalid／cephalad（頭側）"
+ },
+ {
+  "id": 135,
+  "from": "envelope",
+  "to": "enveloped",
+  "why": "語音辨識漏字尾"
+ },
+ {
+  "id": 207,
+  "from": "suprascapular now",
+  "to": "suprascapular nerve",
+  "why": "nerve 聽成 now"
+ },
+ {
+  "id": 217,
+  "from": "infraspinous",
+  "to": "infraspinatus",
+  "why": "萎縮指肌肉，辨識錯"
+ },
+ {
+  "id": 223,
+  "from": "standard",
+  "to": "tendon",
+  "why": "tendon 聽錯"
+ },
+ {
+  "id": 225,
+  "from": "elbow flex",
+  "to": "elbow flexed",
+  "why": "語音辨識漏字尾"
+ },
+ {
+  "id": 236,
+  "from": "subdultoid",
+  "to": "subdeltoid",
+  "why": "拼字辨識錯"
+ }
+]

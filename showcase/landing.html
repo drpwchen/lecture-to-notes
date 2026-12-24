@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; media-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>超音波影片，變成查得到的中文筆記｜lecture-to-notes 成果展示</title>
+<meta name="description" content="三支開放授權的超音波教學影片，用開源工具整理成中文筆記。點一條筆記，影片跳到那一秒。">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="zh_TW">
+<meta property="og:title" content="超音波影片，變成查得到的中文筆記">
+<meta property="og:description" content="點一條筆記，影片跳到那一秒；英文講解附中文字幕，中英文都搜得到。">
+<meta property="og:url" content="{{site_url}}">
+<meta property="og:image" content="{{site_url}}assets/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preload" as="image" href="{{demo_first_poster}}">
+<link rel="stylesheet" href="assets/landing.css">
+<script src="assets/theme.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">跳到內容</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="./">lecture-to-notes<span> 成果展示</span></a>
+  <nav><a href="#notes">三份筆記</a><a href="#try">自己做一份</a></nav>
+  <button id="theme-toggle" type="button">深色</button>
+</div></header>
+
+<main id="main">
+<section class="hero wrap">
+  <h1>超音波影片，<br class="m">變成查得到的中文筆記</h1>
+  <p class="lead">點一條筆記，影片就跳到那一秒。英文講解，附中文字幕。</p>
+  <div class="demo" id="demo" data-steps='{{demo_json}}'>
+    <div class="demo-video">
+      <div class="screen"><video id="demo-player" muted playsinline preload="none" poster="{{demo_first_poster}}" aria-label="肩部超音波示範片段（無聲）"></video>
+        <button id="demo-pause" type="button" aria-label="暫停示範"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg></button></div>
+      <p class="cap"><span id="demo-tr">{{demo_first_tr}}</span><span id="demo-orig" lang="en">{{demo_first_orig}}</span></p>
+    </div>
+    <div class="demo-notes">
+      <p class="demo-head">點一條筆記試試</p>
+      {{demo_notes}}
+      <a class="btn" id="demo-open" href="shoulder-quick/">打開這份完整筆記</a>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" id="ask">
+  <h2>帶著問題來，直接看那一秒</h2>
+  <div class="asks">{{asks}}</div>
+</section>
+
+<section class="wrap" id="find">
+  <h2>三支影片一起搜，中文英文都可以</h2>
+  <form class="search" id="search" role="search">
+    <label for="q">想找什麼</label>
+    <input id="q" type="search" autocomplete="off" placeholder="例如：掌皮支、anisotropy" aria-controls="hits">
+  </form>
+  <p class="chips">{{chips}}</p>
+  <div id="hits" aria-live="polite"></div>
+</section>
+
+<section class="wrap" id="check">
+  <h2>影片講錯的地方，筆記會標出來</h2>
+  <div class="checks">{{checks}}</div>
+  <p class="note">筆記由 AI 整理，再由另一個 AI 逐條對回影片原句。內容供教學討論，不是診療指引；臨床上使用前請自行核對。</p>
+</section>
+
+<section class="wrap" id="notes">
+  <h2>三份完整筆記</h2>
+  <div class="cards">{{cards}}</div>
+</section>
+
+<section class="wrap" id="try">
+  <h2>用你自己的影片做一份</h2>
+  <ol class="steps">
+    <li><strong>裝好工具</strong><p>開源、可以在自己的電腦上跑。Windows 實測過；沒有獨立顯示卡也有做法。</p>
+      <a class="btn" href="{{repo}}/blob/main/README.zh-TW.md">GitHub 安裝說明</a></li>
+    <li><strong>選一支你有權使用的影片</strong><p>自己的演講、自己錄的示範、開放授權的教學影片。有病人資料的先看<a href="{{repo}}/blob/main/README.zh-TW.md#什麼會離開你的電腦">哪些內容會離開電腦</a>。</p></li>
+    <li><strong>交給你的 AI 助理</strong><p>用 Claude Code 或 Codex 打開工具資料夾，貼上這句：</p>
+      <p class="say" id="say">讀 README，把這支影片做成可以點時間碼的中文筆記網頁：（影片路徑）</p><button class="btn ghost" id="copy" type="button">複製這句</button></li>
+  </ol>
+  {{course}}
+  <p class="note">這三份筆記的每一步、設定和花費時間：<a href="{{repo}}/tree/main/showcase">製作紀錄</a></p>
+</section>
+
+<section class="wrap" id="credit">
+  <h2>影片來源與授權</h2>
+  {{credits}}
+  <p class="note">超音波畫面全部取自原影片，沒有用 AI 生成，只有裁切和縮小。講者與原機構未參與製作，也未背書本站。首頁的動態片段截自第三支影片，去除聲音、縮小尺寸。</p>
+</section>
+</main>
+<footer class="wrap foot"><p><a href="{{repo}}">lecture-to-notes</a> · 作者 <a href="https://drpwchen.com/">drpwchen.com</a></p></footer>
+<script src="assets/landing.js"></script>
+</body>
+</html>

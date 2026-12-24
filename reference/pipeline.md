@@ -687,6 +687,34 @@ builds exactly two chapters per segment: L2 + L3).
 missing (the viewer would ship without the 整理稿 layer). Compression defaults
 and flags → `segmented-mode.md#step9`.
 
+**Bilingual captions (default for a talk that is not in the reader's language).** `captions.py prepare <lecture_dir>` cuts
+`transcript.json` into sentence-sized `cues.json` (use `--word-timestamps` when
+transcribing). Stage F writes `cues_zh.json` (`{"<id>": "<one line>"}`, every id) and,
+if words were mis-heard, `cue_fixes.json` (`[{id, from, to, why}]`; `{id, drop: true, why}` removes a line nobody said).
+`captions.py merge <lecture_dir>` checks both and writes `captions.json`; it exits 2 and
+writes nothing on a missing/unknown id, an empty line, or a fix that is not in the cue.
+With `captions.json` present, L2 becomes one bullet per cue (translation, then original)
+and the viewer shows the current cue under the video. ==A speaker's own mistake is not a
+fix==: keep the words, mark it in the translation (`〔應為…〕`) and in the note.
+
+**Exact frames (default for a hands-on demo).** `grab_frames.py <lecture_dir> --video FILE` reads
+`frames.json` (`[{t, name, crop, mask}]`) and writes `figures/<name>.jpg` +
+`figures/figures.json`, whose times make the figures clickable.
+
+**Publishing a page** {#publish}: `export_web.py <lecture_dir> --publish DIR` needs
+`<lecture_dir>/source.json`:
+
+```json
+{"url": "https://www.youtube.com/watch?v=…", "title": "…", "author": "…",
+ "license": "CC BY 4.0", "license_url": "https://…", "changes": "what this page changed",
+ "page_url": "optional: the page to credit when url is a bare media file"}
+```
+
+`url` is a YouTube address or an https media file. Output is `DIR/index.html` +
+`DIR/media/` (figures only); no recording, markdown or local path goes in. Serve it over
+http(s): YouTube refuses to play inside a `file://` page. ==Look at every figure for
+names, dates and record numbers before publishing== — no script here can tell.
+
 ## Multi-source alignment {#alignment}
 
 `media_capture_index.py <out.json> <DIR|LABEL=DIR> [...] [--utc-offset 8]

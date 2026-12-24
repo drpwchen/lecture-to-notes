@@ -1,0 +1,92 @@
+[
+ {
+  "t": 48,
+  "name": "biceps-short"
+ },
+ {
+  "t": 120,
+  "name": "biceps-long"
+ },
+ {
+  "t": 146,
+  "name": "subscapularis-setup"
+ },
+ {
+  "t": 156,
+  "name": "coracoid"
+ },
+ {
+  "t": 169,
+  "name": "subscapularis-long"
+ },
+ {
+  "t": 234,
+  "name": "subscapularis-short"
+ },
+ {
+  "t": 311,
+  "name": "coracoacromial-ligament"
+ },
+ {
+  "t": 402,
+  "name": "ac-joint"
+ },
+ {
+  "t": 464,
+  "name": "modified-crass"
+ },
+ {
+  "t": 512,
+  "name": "supraspinatus-long"
+ },
+ {
+  "t": 626,
+  "name": "greater-tuberosity-sharp"
+ },
+ {
+  "t": 784,
+  "name": "cuff-facets"
+ },
+ {
+  "t": 872,
+  "name": "biceps-pulley"
+ },
+ {
+  "t": 969,
+  "name": "infraspinatus-belly"
+ },
+ {
+  "t": 978,
+  "name": "supraspinatus-belly"
+ },
+ {
+  "t": 1062,
+  "name": "infraspinatus-tendon"
+ },
+ {
+  "t": 1163,
+  "name": "posterior-joint"
+ },
+ {
+  "t": 1235,
+  "name": "posterior-rotation",
+  "crop": [
+   176,
+   0,
+   1104,
+   720
+  ]
+ },
+ {
+  "t": 1318,
+  "name": "suprascapular-notch"
+ },
+ {
+  "t": 1346,
+  "name": "suprascapular-pulse"
+ },
+ {
+  "t": 1375,
+  "name": "spinoglenoid-notch"
+ }
+]

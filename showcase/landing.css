@@ -1,0 +1,146 @@
+/* tokens are prepended from scripts/layout2/viewer.css when the site is built; buttons, chips,
+   cards and yellow boxes below are drawn the way the note pages draw them */
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth;scroll-padding-top:4.5rem}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 1.0625rem/1.75 var(--font);-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+a{color:var(--accent);text-underline-offset:.2em}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+img,video{display:block;max-width:100%;height:auto}
+.wrap{width:min(100% - 3rem,70rem);margin-inline:auto}
+.skip{position:absolute;left:-99rem}.skip:focus{left:1rem;top:.5rem;z-index:20;background:var(--bg);padding:.6rem 1rem}
+.top{position:sticky;top:0;z-index:10;background:var(--head);color:var(--head-fg);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;min-height:3.6rem;gap:.2rem}
+.top a{text-decoration:none}
+.top nav{margin-left:auto;display:flex}
+.top nav a,#theme-toggle{display:inline-flex;align-items:center;min-height:2.75rem;padding:.3rem .8rem;border:0;border-radius:var(--r2);background:none;color:var(--accent);font-weight:600;white-space:nowrap}
+.top nav a:hover,#theme-toggle:hover{background:var(--soft)}
+.brand{color:inherit;font-weight:700;font-size:1.1rem;white-space:nowrap}.brand span{font-weight:400;color:var(--muted)}
+h1,h2,h3{color:var(--accent2);line-height:1.35;margin:0;text-wrap:balance}
+h1{font-size:clamp(1.95rem,4.2vw,3.1rem);letter-spacing:.01em}
+h1 .m{display:none}
+h2{font-size:clamp(1.45rem,2.5vw,1.95rem);margin-bottom:1.4rem}
+section{padding:4.2rem 0 0}
+.hero{padding-top:2.2rem}
+.lead{font-size:clamp(1.08rem,1.7vw,1.28rem);margin:.5rem 0 1.6rem}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:3.1rem;padding:.5rem 1.5rem;border:1px solid var(--accent);border-radius:var(--r);background:var(--accent);color:var(--accent-fg);font-size:1.06rem;font-weight:700;line-height:1.4;text-decoration:none}
+.btn:hover{background:var(--accent2);border-color:var(--accent2);color:var(--bg)}
+.btn.ghost{background:none;border-color:var(--line);color:var(--accent)}
+.btn.ghost:hover{background:var(--soft);border-color:var(--accent)}
+.note{color:var(--muted);font-size:.98rem;margin:1.4rem 0 0}
+
+/* a second of the recording: the same chip as on the note pages */
+.demo-note time,.hit time,.ask time{display:inline-flex;align-items:center;gap:.35em;border-radius:99px;background:var(--chip);color:var(--accent);padding:.05em .65em;font-size:.88em;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.6;white-space:nowrap}
+.demo-note time::before,.ask time::before,.hit time::before{content:"";border-left:.56em solid currentColor;border-top:.34em solid transparent;border-bottom:.34em solid transparent}
+
+/* the demo: the picture on the left, the notes it became on the right */
+.demo{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:0 1.8rem}
+.screen{position:relative;background:#000;aspect-ratio:16/9;border-radius:var(--r);overflow:hidden}
+.screen video{width:100%;height:100%;object-fit:contain}
+#demo-pause{position:absolute;right:.7rem;bottom:.7rem;width:2.9rem;height:2.9rem;padding:.75rem;border:0;border-radius:50%;background:#365fa8;color:#fff}
+#demo-pause:hover{background:#1f3864}
+#demo-pause svg{display:block}
+.cap{margin:0;padding:.9rem .1rem 0;min-height:6rem;font-size:1.28rem;line-height:1.5}
+.cap [lang]{display:block;color:var(--muted);font-size:.98rem;margin-top:.15rem}
+.demo-notes{display:flex;flex-direction:column;gap:.35rem}
+.demo-head{margin:0 0 .3rem .9rem;color:var(--muted)}
+.demo-note{display:block;width:100%;text-align:left;border:0;border-radius:var(--r);background:none;padding:.85rem .9rem;line-height:1.7}
+.demo-note b{color:var(--accent2)}
+.demo-note:hover{background:var(--soft)}
+.demo-note[aria-pressed=true]{background:var(--active)}
+.demo-note[aria-pressed=true] time{background:var(--accent);color:var(--accent-fg)}
+.demo-notes .btn{margin-top:1rem}
+
+.asks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2rem 1.5rem}
+.ask{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;color:inherit;text-decoration:none}
+.ask img{grid-area:1/1;width:100%;aspect-ratio:16/9;object-fit:cover;background:#000;border-radius:var(--r)}
+.ask time{grid-area:1/1;place-self:end start;margin:.7rem;background:#365fa8;color:#fff;font-size:1rem;padding:.2rem .9rem .2rem .8rem}
+.ask:hover time{background:#1f3864}
+.ask .q{display:block;font-weight:700;font-size:1.13rem;line-height:1.5;margin:.7rem 0 .15rem}
+.ask .a{display:block;color:var(--muted);line-height:1.6}
+.ask:hover .q{color:var(--accent)}
+
+.search{display:flex;flex-direction:column;gap:.4rem;max-width:44rem}
+.search label{color:var(--muted)}
+.search input{font:inherit;font-size:1.15rem;min-height:3.4rem;padding:.5rem 1.1rem;border:1px solid transparent;border-radius:var(--r);background:var(--line2);color:var(--fg);-webkit-appearance:none;appearance:none}
+.search input::placeholder{color:var(--muted);opacity:1}
+.search input:focus{background:var(--bg);border-color:var(--accent);outline:0}
+.chips{margin:.9rem 0 0;display:flex;flex-wrap:wrap;gap:.6rem}
+.chips button{min-height:2.75rem;padding:.2rem 1.15rem;border:0;border-radius:99px;background:var(--chip);color:var(--accent);font-weight:600}
+.chips button:hover{background:var(--active)}
+#hits{max-width:52rem;margin-top:1.2rem}
+.hits-count{color:var(--muted);font-weight:600;margin:0 0 .3rem}
+.hit{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.1rem 1rem;padding:.8rem .9rem;margin-inline:-.9rem;border-top:1px solid var(--line2);color:inherit;text-decoration:none;line-height:1.6}
+.hit time{order:2}
+.hit small{display:block;color:var(--muted);font-size:.92rem}
+.hit mark{background:var(--mark);color:inherit;border-radius:3px}
+.hit:hover{background:var(--soft)}
+
+/* the yellow box is the one the notes use for "the recording got this wrong" */
+.checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.5rem}
+.check{position:relative;border:1px solid var(--note-line);border-radius:var(--r);background:var(--note);padding:1.2rem 1.4rem .7rem 3.5rem}
+.check::before{content:"!";position:absolute;left:1.2rem;top:1.35rem;width:1.5rem;height:1.5rem;border-radius:50%;background:var(--note-fg);color:var(--note);font-weight:800;line-height:1.5rem;text-align:center}
+.check h3{font-size:1.18rem;margin-bottom:.4rem;color:var(--note-fg)}
+.check p{margin:.35rem 0}
+.check a{display:inline-flex;align-items:center;min-height:2.75rem;font-weight:600}
+
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.5rem}
+.card{border:1px solid var(--line);border-radius:var(--r);display:flex;flex-direction:column;color:inherit;text-decoration:none;overflow:hidden}
+.card img{width:100%;aspect-ratio:16/9;object-fit:cover;background:#000}
+.card div{padding:1.1rem 1.2rem 1.2rem;display:flex;flex-direction:column;flex:1}
+.card h3{font-size:1.25rem}
+.card p{margin:.35rem 0 0}
+.card .facts{color:var(--muted)}
+.card .go{align-self:flex-start;display:inline-flex;align-items:center;min-height:2.75rem;margin-top:auto;padding:.2rem 1.2rem;border-radius:99px;background:var(--chip);color:var(--accent);font-weight:700}
+.card p:last-of-type{margin-bottom:.9rem}
+.card:hover{border-color:var(--accent)}
+.card:hover .go{background:var(--accent);color:var(--accent-fg)}
+
+.steps{list-style:none;counter-reset:s;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2.2rem}
+.steps li{counter-increment:s}
+.steps li>strong{display:flex;align-items:center;gap:.7rem;font-size:1.15rem;line-height:1.4;color:var(--accent2)}
+.steps li>strong::before{content:counter(s);flex:none;width:2.2rem;height:2.2rem;border-radius:50%;background:var(--chip);color:var(--accent);line-height:2.2rem;text-align:center}
+.steps p{margin:.7rem 0 1rem}
+.steps .say{background:var(--soft);border-radius:var(--r);padding:.9rem 1.1rem}
+.course{margin-top:2.6rem;border-radius:var(--r);background:var(--soft);padding:1.5rem 1.6rem;display:flex;flex-wrap:wrap;gap:.8rem 2rem;align-items:center;justify-content:space-between}
+.course h3{font-size:1.25rem}
+.course p{margin:.2rem 0 0}
+.source{border-top:1px solid var(--line);padding:.9rem 0;margin:0}
+.foot{padding:3rem 0 2.6rem;color:var(--muted)}
+
+@media(max-width:900px){.asks,.cards,.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.demo{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}}
+@media(max-width:768px){
+  .wrap{width:min(100% - 2.2rem,70rem)}
+  .top .wrap{width:min(100% - 1.6rem,70rem);min-height:3.25rem}
+  .brand{padding-left:.3rem}
+  .brand span,.top nav a:first-child{display:none}
+  .top nav a,#theme-toggle{padding:.3rem .5rem}
+  h1 .m{display:inline}
+  .hero{padding-top:1.2rem}
+  .lead{margin:.3rem 0 1rem}
+  section{padding-top:3.2rem}
+  .demo{display:block}
+  .screen{margin-inline:-1.1rem;border-radius:0}
+  .cap{padding-block:.6rem .7rem;min-height:6.9rem;font-size:1.12rem}
+  .cap [lang]{font-size:.9rem;line-height:1.45}
+  .demo-notes{gap:.2rem;margin-inline:-.5rem}
+  .demo-head{margin-left:.6rem;color:var(--accent2);font-weight:700}
+  .demo-note{padding:.6rem}
+  .demo-notes .btn{margin:.8rem .5rem 0}
+  .checks{grid-template-columns:minmax(0,1fr)}
+  .steps{grid-template-columns:minmax(0,1fr);gap:1.8rem}
+}
+@media(max-width:560px){
+  .asks{grid-template-columns:minmax(0,1fr);gap:0}
+  .ask{grid-template-columns:8.6rem minmax(0,1fr);gap:0 .95rem;padding:1rem 0;border-top:1px solid var(--line2)}
+  .asks .ask:first-child{border-top:0;padding-top:0}
+  .ask img{grid-area:1/1/3/2;align-self:start;border-radius:var(--r2)}
+  .ask time{grid-area:1/1/3/2;place-self:start;margin:.35rem;font-size:.85rem;padding:.05rem .6rem}
+  .ask .q{grid-column:2;margin:0;font-size:1.06rem}
+  .ask .a{grid-column:2;font-size:.97rem}
+  .cards{grid-template-columns:minmax(0,1fr)}
+  .steps .btn{width:100%}
+  .check{padding-right:1.1rem}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
