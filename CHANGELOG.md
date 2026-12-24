@@ -3,6 +3,12 @@
 All notable changes to this project are documented here. This project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.13.1] — 2026-12-24 — Screenshot fix
+
+### Fixed
+
+- viewer-sync.png：遮掉機器畫面上的識別列
+
 ## [0.13.0] — 2026-12-22 — A laptop with no GPU gets from audio + PDF to a page that reads on a phone
 
 Found by running the repo on a clean Windows install with the GPU hidden and a free Groq
