@@ -116,7 +116,7 @@ python3.12 -m venv .venv
 `examples/first-run/` 裡有一支 91 秒的英文超音波教學。在同一個視窗輸入 `claude` 打開 Claude Code
 （還沒裝的話看[這篇](https://drpwchen.com/posts/getting-started/)），貼上：
 
-> 請讀 SKILL.md，把 examples/first-run 裡的課程整理成筆記網頁。講者說英文，錄音沒有病人資料。筆記用繁體中文。先跑 scripts/check_setup.py 和 scripts/route_inputs.py，照印出來的順序做，做完核對一遍筆記和投影片，再告訴我網頁檔在哪裡。
+> 請讀 SKILL.md，把 examples/first-run 裡的課程整理成筆記網頁。講者說英文，錄音沒有病人資料。筆記用繁體中文。先跑 scripts/check_setup.py 和 scripts/route_inputs.py，照印出來的順序做，不用寫進 vault。做完核對一遍筆記和投影片，再告訴我網頁檔在哪裡。
 
 它執行指令前會問你同不同意，按同意即可。第一次會下載 0.5 GB 的語音模型。
 成品在 `examples/first-run/_lecture/影片筆記整合.html`，點兩下用瀏覽器打開：點任何一條筆記，影片會跳到那一秒。
@@ -125,6 +125,8 @@ python3.12 -m venv .venv
 
 1. 開一個新資料夾，把同一堂課的檔案都放進去：影片、錄音、講義 PDF、投影片照片都可以。PowerPoint 要先另存成 PDF。
 2. 把步驟 3 那段話的資料夾換成你的，語言改成中文、英文或中英夾雜。**語言選錯，逐字稿會整份不能用。**
+
+隔天再用時，先開 PowerShell（Mac 是終端機），輸入 `cd ~/lecture-to-notes` 回到這個資料夾，再輸入 `claude`。
 
 想先看它打算做什麼，或想自己一步一步跑：
 
@@ -148,6 +150,7 @@ python3.12 -m venv .venv
 |---|---|
 | `winget`、`git`、`py`、`ffmpeg` 找不到 | 關掉視窗重開一個。還是不行就重跑步驟 1 那一行 |
 | `No matching distribution found for rapidocr-onnxruntime` | Python 不是 3.12。刪掉 `.venv` 資料夾，重做步驟 2，第一行要用 `py -3.12`（Mac 是 `python3.12`） |
+| `video=0/1 clips`、`moved in` | 正常訊息，你的原始影片沒有被動到 |
 | `找不到套件`、`No module named …` | 指令開頭要用 `.venv\Scripts\python`（Mac：`.venv/bin/python`） |
 | 模型下載失敗 | 醫院網路常會擋，改用手機熱點再跑一次，會接著下載 |
 | 看起來停住了 | 轉錄時每 20 秒左右會印一次進度。沒有顯示卡時，一小時的課要跑一小時上下 |

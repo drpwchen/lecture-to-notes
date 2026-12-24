@@ -275,6 +275,8 @@ def main():
         transcript = json.load(fh)
 
     A.plan = os.path.abspath(A.plan)   # main() chdirs into the course below
+    if A.video and os.path.isfile(A.video):
+        A.video = os.path.abspath(A.video)
     rows = load_plan(A.plan)
     safe_basename(A.hub_slug, what="--hub-slug")
     video = pick_video(course, A.video)

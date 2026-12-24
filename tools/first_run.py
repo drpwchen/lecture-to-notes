@@ -66,7 +66,7 @@ def main():
                         {"seg": 2, "start": end // 2, "end": end, "slug": "part-two", "title_zh": "第二段"}]
                 with open(os.path.join(out, "seg_plan.json"), "w", encoding="utf-8") as fh:
                     json.dump(plan, fh, ensure_ascii=False)
-            else:
+            elif s["what"].startswith("Stage F"):
                 n_slides = write_notes(out, plan)
             continue
         argv = [sys.executable] + [a.lang if x == "<LANG>" else x for x in argv[1:]]

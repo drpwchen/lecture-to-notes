@@ -74,6 +74,12 @@ def test_every_step_has_a_plain_description(tmp_path):
                 assert ri.plain(s["what"]) != s["what"], s["what"]
 
 
+def test_captions_and_exact_pictures_are_in_the_plan(tmp_path):
+    what = [s["what"] for s in json.loads(_plan(tmp_path, "--json"))["steps"]]
+    assert (what.index("segment plan (Claude)") < what.index("captions and exact pictures (Claude)")
+            < what.index("assemble the web viewer folder"))
+
+
 def test_suspect_words_are_flagged_after_the_slides_are_read(tmp_path):
     what = [s["what"] for s in json.loads(_plan(tmp_path, "--json"))["steps"]]
     assert what.index("transcript grounding (Stage E)") < what.index("flag ASR suspects")
@@ -177,7 +183,9 @@ def test_only_moving_pictures_are_thinned():
     ex = _slides_module("extract_slides")
     still = [[0, 1, 2], [3], [4, 5]]
     assert ex.thin_moving(still, 5) == still                # a slide shown for one sample stays
-    out = ex.thin_moving([[i] for i in range(9)], 5)
+    moving = [[i] for i in range(9)]
+    assert ex.thin_moving(moving, 5) == moving              # a short demonstration keeps every picture
+    out = ex.thin_moving(moving, 5, most=8)
     assert len(out) == 3 and sorted(i for g in out for i in g) == list(range(9))
 
 

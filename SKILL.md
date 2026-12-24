@@ -328,6 +328,8 @@ it the caption↔frame check only warns. → `reference/note-spec.md`
 **Draft review exemption**: this output is machine-transcribed and synthesized —
 write to the inbox without showing a draft; the user reviews in Obsidian.
 
+No vault, or the user only asked for the page: skip Steps 13–14.
+
 ### Step 15 — Web viewer export (default whenever there is a recording)
 
 ```bash

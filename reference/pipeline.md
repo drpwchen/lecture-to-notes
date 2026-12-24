@@ -200,7 +200,8 @@ frame is the one at zero. The old assumption shifted every slide +15 s and
 mis-grounded every Path A run; see `decisions.md#frame-timestamp-offset`.
 `round=up` is what makes frame N show second N×interval: with ffmpeg's default rounding
 each picture came from half an interval later than its label.
-Continuous motion (a demonstration, a scan) is thinned to one frame per 15 s after
+Continuous motion (a demonstration, a scan) is thinned to one frame per 15 s once a
+recording gives more than 120 pictures, after
 sampling, so the 5 s interval catches quick slides without flooding Stage D.
 
 `--group-drift-threshold` bounds chained dedup so an animated build-up sequence

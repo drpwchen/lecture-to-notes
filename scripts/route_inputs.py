@@ -407,6 +407,13 @@ def build_plan(buckets, in_dir, out_dir, no_gpu=False, asr=None, vlm=None):
             '"opening", "title_zh": "開場"}. Rows must not overlap and the last one ends '
             "where the recording ends.", None,
             reads=[out_dir], writes=[plan_json], network=None)
+        add("captions and exact pictures (Claude)",
+            "both are defaults where they apply. Talk not in the reader's language: "
+            "captions.py prepare, translate, captions.py merge, BEFORE the next step. "
+            "Hands-on demo or live scan: list the seconds that show labels, measurements "
+            "and positions, and take them with grab_frames.py. Neither applies to a slide "
+            "talk in the reader's own language. -> reference/pipeline.md#web-export", None,
+            reads=[out_dir], writes=[out_dir], network=None)
         add("assemble the web viewer folder",
             "cuts the transcript into the planned segments and lists the L3/*.md note "
             "files Stage F has to write next.",
@@ -480,6 +487,8 @@ PLAIN = [
     ("transcript grounding", "把投影片對到講它的那段話", "tie each slide to the words spoken over it"),
     ("flag ASR", "列出可能聽錯的字，不會自動改", "list words that may be misheard; nothing is changed"),
     ("segment plan", "把課分成幾段", "divide the talk into segments"),
+    ("captions and exact", "外語課：做雙語字幕。示範動作或超音波的影片：補抓有標籤、有量測的畫面。都不是就跳過",
+     "foreign-language talk: bilingual captions; demonstration or scan: the exact pictures; otherwise skip"),
     ("assemble the web viewer", "照分段切好逐字稿，列出要寫的筆記", "cut the transcript by segment and list the notes to write"),
     ("Stage F", "寫每一段的筆記和全場總整理", "write the notes and the overview"),
     ("web viewer export", "產生網頁", "make the web page"),
@@ -513,10 +522,10 @@ def agent_prompt(plan):
         speech_en = "The speaker uses [English / Mandarin / both]. The recording [has / has no] patient information. "
     return say(f"請讀 SKILL.md，把「{plan['input_dir']}」裡的課程整理成筆記網頁。{speech_zh}"
                "筆記用繁體中文。先跑 scripts/check_setup.py 和 scripts/route_inputs.py，照印出來的順序做，"
-               "做完核對一遍筆記和投影片，再告訴我網頁檔在哪裡。",
+               "不用寫進 vault。做完核對一遍筆記和投影片，再告訴我網頁檔在哪裡。",
                f"Read SKILL.md and turn the lecture in \"{plan['input_dir']}\" into the notes page. {speech_en}"
                "Run scripts/check_setup.py and scripts/route_inputs.py first and follow the printed order. "
-               "Check the notes against the slides, then tell me where the page is.")
+               "No vault note is needed. Check the notes against the slides, then tell me where the page is.")
 
 
 def print_plan(plan, why=False):

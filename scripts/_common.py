@@ -41,6 +41,10 @@ def _utf8_when_piped() -> None:
 
 _utf8_when_piped()
 
+# Hugging Face's advice on Windows is to switch on Developer Mode or run as administrator
+# to save some disk space. Nobody needs either here.
+os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
+
 
 def ui_lang() -> str:
     """"zh" or "en": the language of messages meant for a person. ``LTN_LANG`` wins,

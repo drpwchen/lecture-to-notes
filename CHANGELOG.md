@@ -22,12 +22,16 @@ card, and with four openly licensed lectures checked slide by slide against the 
   slides whose texts disagree are now never merged, merges are listed, and the kept picture is the
   finished build rather than a half-revealed one.
 - **Slides shown for less than 15 seconds were missed.** The video is now looked at every 5
-  seconds; continuous motion is thinned back to one picture per 15 seconds.
+  seconds; continuous motion is thinned back to one picture per 15 seconds, but only in
+  recordings that would give more than 120 pictures.
 - **PDF pages are placed by the words spoken** instead of evenly over the recording
   (`page_times.py`). On three lectures the right page is up 61 to 76 % of the time, before
   16 to 44 %. It is an estimate and is marked as one (`time_basis`).
 - **Exporting a copied lecture folder changed the original** folder's page and recording.
 - **Words that appear only on a slide can be searched** in the page of a single talk.
+- The first transcript line of a segment no longer starts before the segment.
+- `route_inputs.py` lists bilingual captions and exact pictures as a step; they were defaults that
+  the printed plan left out.
 - A transcript that stops early is reported; a decoder failure is no longer blamed on the
   language; the page is titled after the material folder, not `_lecture`; the line above the
   transcript names the engine that was really used; captured output is UTF-8 on Windows.

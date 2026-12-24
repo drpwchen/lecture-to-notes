@@ -87,14 +87,14 @@ python3.12 -m venv .venv
 
 **3. Practise with the clip that comes with it** (91 seconds). In the same window type `claude`, then paste:
 
-> Read SKILL.md and turn the lecture in examples/first-run into the notes page. The speaker uses English; the recording has no patient information. Run scripts/check_setup.py and scripts/route_inputs.py first and follow the printed order. Check the notes against the slides, then tell me where the page is.
+> Read SKILL.md and turn the lecture in examples/first-run into the notes page. The speaker uses English; the recording has no patient information. Run scripts/check_setup.py and scripts/route_inputs.py first and follow the printed order. No vault note is needed. Check the notes against the slides, then tell me where the page is.
 
 Allow the commands it asks to run. The result is `examples/first-run/_lecture/影片筆記整合.html`: open it, click a
 note, and the video jumps to that second.
 
 **4. Your own lecture.** Put everything from one talk into one folder (video, audio, PDF handout, slide photos; save
 PowerPoint as PDF first), and use the same text with your folder and language. **With the wrong language the transcript is
-useless.** To see the plan first, or run the steps yourself:
+useless.** Next time, open PowerShell or Terminal, type `cd ~/lecture-to-notes` and then `claude`. To see the plan first, or run the steps yourself:
 `.venv\Scripts\python scripts/route_inputs.py "your folder"`. It prints the commands and runs nothing.
 
 **Mandarin without an NVIDIA card:** the small model makes many mistakes. If there is no patient information in it, use

@@ -44,6 +44,9 @@ except ImportError:  # running the file from another cwd without scripts/ on pat
 # Where the picture changes at every sample, keep one frame per this many seconds.
 MOVING_KEEP_S = 15
 MOVING_RUN = 4
+# ... but only when there would be more pictures than this. On a short demonstration the
+# one second with the labels or the measurement on the scan is what the note needs.
+MOVING_MAX = 120
 
 # Files this script itself creates inside slides/. Anything else in there was put
 # there by a human or another tool (e.g. crop_multiup_pdf.py's slide_*.jpg) and
@@ -197,7 +200,7 @@ def phash_cropped(img_path, size=32, crop_ratio=0.65):
         right = int(w * (1 + crop_ratio) / 2)
         bottom = int(h * (1 + crop_ratio) / 2)
         img = img.crop((left, top, right, bottom)).resize((size, size))
-        pixels = list(img.getdata())
+        pixels = list(img.tobytes())
     avg = sum(pixels) / len(pixels)
     return "".join("1" if p > avg else "0" for p in pixels)
 
@@ -206,15 +209,17 @@ def hamming(h1, h2):
     return sum(c1 != c2 for c1, c2 in zip(h1, h2))
 
 
-def thin_moving(groups, interval, every_s=MOVING_KEEP_S):
+def thin_moving(groups, interval, every_s=MOVING_KEEP_S, most=MOVING_MAX):
     """Keep one frame per ``every_s`` where the picture never holds still.
 
     A slide, even one shown for five seconds, sits between groups that hold still.
     Live footage (a scan, a hands-on demo, a camera on the speaker) makes every
     sample a group of its own; keeping all of them would triple the work of the later
     stages for near-identical pictures. Only runs of MOVING_RUN or more such one-frame
-    groups are thinned. Dropped frames are folded into the frame kept before them.
+    groups are thinned. Dropped frames are folded into the frame kept before them. Up to ``most`` pictures, nothing is dropped.
     """
+    if len(groups) <= most:
+        return groups
     step = max(1, round(every_s / interval))
     if step == 1:
         return groups

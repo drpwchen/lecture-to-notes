@@ -147,6 +147,8 @@ class EndToEnd(unittest.TestCase):
                 with open(os.path.join(out, "seg_plan.json"), "w", encoding="utf-8") as f:
                     json.dump([{"seg": 1, "start": "00:00", "end": "00:20", "slug": "all",
                                 "title_zh": "全部"}], f)
+            elif s["what"].startswith("captions and exact"):
+                pass        # not for a slide talk in the reader's language
             elif s["what"].startswith("Stage F"):
                 for name in ("L3_seg01_all.md", "L3_seg02_overview.md"):
                     with open(os.path.join(out, "L3", name), "w", encoding="utf-8") as f:
