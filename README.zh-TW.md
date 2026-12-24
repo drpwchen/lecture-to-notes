@@ -9,7 +9,7 @@
 | 你的情況 | 走這條 |
 |---|---|
 | 有 Windows 或 Mac 電腦，也有付費的 Claude（Pro 以上） | [照步驟安裝](#第一次使用沒寫過程式也可以)。沒寫過程式也可以，約 30 分鐘 |
-| 只有手機或平板、AI 都用免費帳號、電腦不能裝東西 | [免安裝的做法](#免安裝用-gemini-notebook-或-gemini)。這個工具不能裝在手機和平板上 |
+| 只有手機或平板，**或** AI 都用免費帳號，**或**電腦不能裝東西 | [免安裝的做法](#免安裝用-gemini-notebook-或-gemini)。這個工具不能裝在手機和平板上 |
 | 有 ChatGPT 或 Gemini 訂閱，沒有付費的 Claude | 先走[免安裝的做法](#免安裝用-gemini-notebook-或-gemini)。安裝步驟只用 Claude Code 走完過；ChatGPT 的 Codex 試過一次，沒能啟動；Google 的 Antigravity 沒測過 |
 | 錄音或投影片裡有病人資料 | 兩條都不要用，內容會送到外面的 AI 公司 |
 
@@ -48,9 +48,11 @@ LLM 只在最後一步負責寫，而且只能根據前面產生的證據寫。
 | 要下載多少 | 程式與套件約 1 GB，加上語音模型 0.5 GB（有 NVIDIA 顯示卡的電腦是 3.1 GB）。硬碟留 5 GB。都只下載一次 |
 | 要花多少錢 | 工具免費。寫筆記要用 AI，這裡用 [Claude Code](https://claude.com/claude-code)，需要付費的 Claude 方案（Pro 以上）。這份步驟不能用 Claude 免費帳號或 ChatGPT 訂閱來做 |
 | 一小時的課要等多久 | 有 NVIDIA 顯示卡：幾分鐘到十幾分鐘。沒有（多數筆電、所有 Mac）：約 30 到 90 分鐘；用 Groq 會快很多，但[有額度](#中文課電腦沒有-nvidia-顯示卡)。寫筆記另計 |
-| 什麼會離開電腦 | 錄音和影片留在你的電腦。寫筆記時，**逐字稿和投影片會送給 Claude**。所以有病人資料的錄音不要用 |
+| 什麼會離開電腦 | 錄音和影片留在你的電腦（自己選用 Groq 時除外）。寫筆記時，**逐字稿和投影片會送給 Claude**。所以有病人資料的錄音不要用 |
 
 ### 步驟 1　裝五個程式
+
+用 Mac 的人點開下面 Mac 那一段。
 
 Python、Git、FFmpeg、Pandoc，加上 Claude Code。已經裝過的那一行可以跳過，但 Python 一定要有 3.12 版。
 
@@ -82,13 +84,13 @@ $currentPath = [Environment]::GetEnvironmentVariable('PATH', 'User')
 
 不確定是哪一種：左上角蘋果選單 → 「關於這台 Mac」。寫 M 開頭，而且 macOS 是 15 以上，照這段；寫 Intel，或 macOS 14 以前，看下一段。
 
-打開「終端機」。還沒裝過 Homebrew 的話，先貼這一行。它會問電腦密碼（打字時畫面不會動，是正常的），再按 Return 繼續：
+按 Command＋空白鍵，輸入「終端機」，打開它。一行一行貼，每行等它跑完。先輸入 `brew --version`：沒有出現版本號，就是還沒裝 Homebrew，貼這一行。它會問電腦密碼（打字時畫面不會動，是正常的），再按 Return 繼續：
 
 ```bash
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 ```
 
-裝完往上找 `Next steps`，把它下面要你執行的那幾行也貼上。然後一行一行貼：
+裝完往上找 `Next steps`，把它下面 `echo`、`eval` 開頭的那幾行也貼上。然後一行一行貼：
 
 ```bash
 brew install python@3.12 git ffmpeg pandoc
@@ -187,7 +189,7 @@ claude
 請讀 SKILL.md，把這個資料夾裡的課程整理成筆記網頁：【貼上資料夾的完整位置】。講者說【中文、英文或中英夾雜，選一個】。病人資料：【自己確認過，才填「我確認過，沒有病人資料」】。筆記用繁體中文。先跑 scripts/check_setup.py 和 scripts/route_inputs.py，照印出來的順序做，不用存進筆記軟體（vault）。做完核對一遍筆記和投影片，再告訴我網頁檔在哪裡。
 ```
 
-4. 打開 PowerShell（Mac 是終端機），輸入 `cd ~/lecture-to-notes`，再輸入 `claude`，把填好的整段貼進去。Claude Code 還開著的話，直接貼就好。
+4. 打開 PowerShell（Mac 是終端機），輸入 `cd ~/lecture-to-notes`，再輸入 `claude`，把填好的整段貼進去。用 Groq 的人，輸入 `claude` 之前要先輸入金鑰。Claude Code 還開著的話，直接貼就好。
 
 - **語言選錯，逐字稿會整份不能用。**
 - **病人資料那一格只有你能填。** 錄音、畫面、投影片都要確認：姓名、病歷號、臉、可以認出是誰的病例。有，或不確定，就不要用這個工具。
@@ -210,7 +212,8 @@ claude
   1. 到 <https://console.groq.com/keys> 申請金鑰（`gsk_` 開頭的一串字）。
   2. 還在 Claude Code 裡的話，先輸入 `/exit` 離開。
   3. 在 PowerShell 輸入 `$env:GROQ_API_KEY = "你的金鑰"`（Mac：`export GROQ_API_KEY="你的金鑰"`），再於同一個視窗輸入 `claude`。金鑰不要貼進 AI 對話。
-  - 金鑰只在這個視窗有效，**關掉視窗就要重新輸入**。上課時存進電腦的金鑰，這個工具讀不到，也要這樣再輸入一次。
+  4. 貼步驟 4 那段話時，最後加一句「轉錄用 Groq」。想確認金鑰有沒有生效，跑 `check_setup.py`（[卡住時](#卡住時)最後一列有寫法），會看到「已設定 Groq 金鑰」。
+  - 金鑰只在這個視窗有效，**關掉視窗就要重新輸入**。在別的課程或工具裡存過的金鑰，這個工具讀不到，也要這樣再輸入一次。
   - 官方列的基本額度是[每小時 30 分鐘錄音、每天 2 小時](https://console.groq.com/docs/rate-limits)（2026-12-25 查），你的帳號以[額度頁](https://console.groq.com/settings/limits)為準。超過時它會先等，等太久會停下，過一陣子再請 Claude 接著做。
 - **錄音要留在電腦裡**：跟 Claude 說「轉錄用 --model medium」。多下載 1.5 GB，慢約三倍，比小模型準，仍要自己核對。
 
@@ -233,14 +236,17 @@ claude
 
 不用這個工具，用 Google 的網頁做。做得出筆記，做不出能點回影片的同步網頁。檔案會上傳到 Google，**有病人資料就不要用**。
 請用個人的 Google 帳號，學校或醫院的帳號可能被管理員關掉這些功能。
+我們只用電腦和付費的 Google 帳號試過，**手機和免費帳號沒有實測**；Google 的說明寫免費帳號也能用。
 
 | 手上有什麼 | 用什麼 | 要注意 |
 |---|---|---|
 | YouTube 公開影片，或講義 PDF | [Gemini Notebook](https://notebook.google.com)（以前叫 NotebookLM）：新增筆記本，貼上網址或上傳檔案，再貼第一段話 | 它讀的是 YouTube 字幕，不看畫面 |
 | 自己的錄音，10 分鐘以內 | [Gemini](https://gemini.google.com)：上傳 MP3，再貼第二段話 | 免費版一次最多 10 分鐘錄音，付費版 3 小時 |
-| 更長的錄音 | Gemini Notebook：上傳錄音（一個檔最大 200 MB），再貼第一段話 | 筆記沒有時間點 |
+| 更長的錄音 | Gemini Notebook：新增筆記本，上傳錄音（MP3、M4A、WAV 都可以，一個檔最大 200 MB），再貼第一段話 | 筆記沒有時間點，只能點出處看它聽到的文字 |
 
-第一段話，給 Gemini Notebook：
+iPhone「語音備忘錄」裡的錄音：點那則錄音 → 更多（⋯）→ 分享 →「儲存到檔案」，上傳時再從「檔案」裡選它（照 [Apple 的說明](https://support.apple.com/zh-tw/guide/iphone/iph831c37815/ios)寫，沒有實測）。
+
+第一段話，給 Gemini Notebook，貼在筆記本的對話框：
 
 ```text
 用我放進來的來源，整理一份「【主題】」的繁體中文筆記：先一句話重點，再分段整理，每一條都附出處。來源沒講的就寫「沒有提到」。最後出三題考我，先不要給答案。
@@ -252,12 +258,12 @@ claude
 這是一段【幾分鐘】的【語言】【主題】錄音。請照順序整理成繁體中文步驟筆記，每一步寫：開始時間（分:秒）、做什麼、講者的原句。聽不清楚就寫「不確定」，不要猜。最後列出我該回錄音核對的三個地方。
 ```
 
-**數字一定要自己核對。** 我們各試一次，都有錯：
+**數字一定要自己核對。** 我們用意思相同、字句略有不同的話各試一次，都有錯：
 
 - 一支 YouTube 影片，它把 3.5 到 4 寫成 3.4。那支影片的自動字幕是亂的，它照著讀。點筆記上的出處數字，就能看到它讀了什麼。
 - 一段 91 秒的錄音，10 個步驟都對，但它說某一段是靜音，其實有人在講話。
 
-試的時候用電腦和付費的 Google 帳號；手機和免費帳號沒有實測，額度是 2026-12-25 查 [Google](https://support.google.com/gemini/answer/14903178?hl=en) [官方頁](https://support.google.com/notebooklm/answer/16215270?hl=en)的。
+額度是 2026-12-25 查 [Google](https://support.google.com/gemini/answer/14903178?hl=en) [官方頁](https://support.google.com/notebooklm/answer/16215270?hl=en)的。
 
 ## 什麼會離開你的電腦
 

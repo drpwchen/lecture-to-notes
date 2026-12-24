@@ -51,7 +51,7 @@ About 30 minutes, most of it waiting for downloads. Cannot install anything? See
 | Downloads | Programs and packages about 1 GB, plus a speech model: 0.5 GB (3.1 GB with an NVIDIA card). Once only. Keep 5 GB of disk free |
 | Cost | The tool is free. An AI writes the notes; these steps use [Claude Code](https://claude.com/claude-code), which needs a paid Claude plan (Pro or higher). A free Claude account or a ChatGPT subscription will not do for these steps |
 | Time per hour of lecture | With an NVIDIA card: minutes. Without one (most laptops, every Mac): about 30 to 90 minutes. Groq is much faster but [has limits](#mandarin-without-an-nvidia-card). Writing the notes comes on top |
-| What leaves your computer | The recording stays. Writing the notes sends **the transcript and slides to Claude**, so do not use recordings with patient information |
+| What leaves your computer | The recording stays, unless you choose Groq. Writing the notes sends **the transcript and slides to Claude**, so do not use recordings with patient information |
 
 ### Step 1. Install five programs
 
@@ -77,14 +77,15 @@ $currentPath = [Environment]::GetEnvironmentVariable('PATH', 'User')
 [Environment]::SetEnvironmentVariable('PATH', ("$currentPath;$env:USERPROFILE\.local\bin" -replace ';+', ';').TrimStart(';'), 'User')
 ```
 
-**Mac with an Apple chip (M1 or later) and macOS 15 or later** (Apple menu → About This Mac shows both). Open Terminal. If you do not have
-Homebrew, paste this first. It asks for your password (nothing shows while you type), then press Return:
+**Mac with an Apple chip (M1 or later) and macOS 15 or later** (Apple menu → About This Mac shows both). Press Command-Space, type
+`Terminal`, open it. Paste one line at a time and wait for each to finish. Type `brew --version` first; if it prints no version number, you do
+not have Homebrew, so paste this. It asks for your password (nothing shows while you type), then press Return:
 
 ```bash
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 ```
 
-Scroll up to `Next steps` and run the lines it lists. Then, one at a time (the second installs Claude Code, the third lets
+Scroll up to `Next steps` and run the lines under it that start with `echo` or `eval`. Then, one at a time (the second installs Claude Code, the third lets
 the computer find it):
 
 ```bash
@@ -94,9 +95,9 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
 ```
 
 **Mac with an Intel chip, or macOS 14 and older.** Homebrew stopped shipping ready-made Intel packages in September 2026 and
-would compile for hours. Use MacPorts: run `xcode-select --install` in Terminal (this includes Git), install the
+would compile for hours. Use MacPorts: run `xcode-select --install` in Terminal, press Install and wait for it to finish (this includes Git), install the
 [MacPorts package](https://www.macports.org/install.php) for your macOS version, open a new Terminal, then run these one at a
-time (Claude Code needs macOS 13 or later):
+time (it asks for your password; nothing shows while you type. Claude Code needs macOS 13 or later):
 
 ```bash
 sudo port install python312 ffmpeg pandoc
@@ -131,7 +132,8 @@ python3.12 -m venv .venv
 .venv/bin/python scripts/check_setup.py
 ```
 
-The last line checks your computer; follow any `[!!]` line it prints, until it says "Ready".
+Installing the packages takes a few minutes; ignore a notice about a new release of `pip`. The last line checks your computer;
+follow any `[!!]` line it prints, until it says "Ready".
 
 Your user folder now contains `lecture-to-notes`, the tool folder. **Every time you open a new window, first type
 `cd ~/lecture-to-notes` to get back to it.**
@@ -152,7 +154,7 @@ folder; choose Yes. When you see the box you can type in, paste all of this and 
 Read SKILL.md and turn the lecture in examples/first-run into the notes page. The speaker uses English; this is the public teaching clip that comes with the tool. Write the notes in English. Run scripts/check_setup.py and scripts/route_inputs.py first and follow the printed order. No vault note is needed. Check the notes against the slides, then tell me where the page is.
 ```
 
-When it asks before running a command, read it and choose Yes. The result is `影片筆記整合.html`. Open its folder, double-click
+When it asks before running a command, read it and choose Yes. The first run downloads a 0.5 GB speech model. The result is `影片筆記整合.html`. Open its folder, double-click
 it, click a note, and the video jumps to that second:
 
 - **Windows**: open File Explorer, paste `%USERPROFILE%\lecture-to-notes\examples\first-run\_lecture` into the address bar, press Enter.
@@ -170,13 +172,14 @@ Mandarin lecture and no NVIDIA card? Read [the next part](#mandarin-without-an-n
 Read SKILL.md and turn the lecture in this folder into the notes page: [paste the folder's full location]. The speaker uses [English, Mandarin or both]. Patient information: [only after checking yourself, write "I have checked, there is none"]. Write the notes in English. Run scripts/check_setup.py and scripts/route_inputs.py first and follow the printed order. No vault note is needed. Check the notes against the slides, then tell me where the page is.
 ```
 
-4. Open PowerShell or Terminal, type `cd ~/lecture-to-notes`, then `claude`, and paste the filled-in text. If Claude Code is still open, just paste it.
+4. Open PowerShell or Terminal, type `cd ~/lecture-to-notes`, then `claude`, and paste the filled-in text. With Groq, enter the key before typing `claude`. If Claude Code is still open, just paste it.
 
 - **With the wrong language the transcript is useless.**
 - **Only you can fill in the patient information part.** Check the audio, the picture and the slides for names, record numbers, faces, or a case someone could recognise. If there is any, or you are not sure, do not use this tool.
 
 Optional: to see the plan first, or run the steps yourself, type `.venv\Scripts\python scripts/route_inputs.py "your folder"` in the
-tool folder (Mac: `.venv/bin/python`). It prints the commands and runs nothing.
+tool folder (Mac: `.venv/bin/python`). It prints the commands and runs nothing;
+the two note-writing steps still need an AI.
 
 ### Mandarin without an NVIDIA card
 
@@ -187,6 +190,7 @@ model is used: fine for English, **many mistakes on Mandarin**. Two ways out:
   1. Get a key at <https://console.groq.com/keys> (it starts with `gsk_`).
   2. If Claude Code is open, leave it with `/exit`.
   3. Type `$env:GROQ_API_KEY = "your key"` (Mac: `export GROQ_API_KEY="your key"`), then `claude` in the same window. Never paste the key into the AI chat.
+  4. Add "Transcribe with Groq" to the end of the step 4 text. To see whether the key works, run `check_setup.py` (last row of [the table below](#if-you-get-stuck)): it says "a Groq key is set".
   - The key lasts only for that window: **type it again each time you open a new one**. A key saved on your computer some other way, for example during a course, is not found by this tool.
   - The basic limit Groq lists is [30 minutes of audio per hour and 2 hours per day](https://console.groq.com/docs/rate-limits) (checked 2026-12-25); [your limits page](https://console.groq.com/settings/limits) shows yours. Past it the tool waits, and stops if the wait is too long; ask Claude to continue later.
 - **The recording must stay on your computer**: tell Claude "transcribe with --model medium". 1.5 GB more to download, about three times slower, more accurate than the small model; still check it yourself.
@@ -198,9 +202,11 @@ model is used: fine for English, **many mistakes on Mandarin**. Two ways out:
 | `winget`, `git`, `py`, `ffmpeg`, `brew` or `port` not found (`not recognized`, `command not found`) | Close the window and open a new one; if that fails, repeat that line of step 1 |
 | `claude` not found | Repeat the lines with `PATH` in step 1 (two on Windows, one on a Mac), open a new window, `cd ~/lecture-to-notes`, then `claude`. Still not found: repeat the line that installs Claude Code |
 | `SKILL.md`, `scripts/…` or `.venv` not found | You are not in the tool folder: type `cd ~/lecture-to-notes` |
-| `No matching distribution found for rapidocr-onnxruntime` | Not Python 3.12. Delete the `.venv` folder and redo step 2 from the line with `venv` |
+| `No matching distribution found for rapidocr-onnxruntime` | Not Python 3.12. Delete the `.venv` folder and redo step 2 from the line with `venv`, starting it with `py -3.12` (Mac: `python3.12`) |
 | `No matching distribution found for pyclipper` | Usually Windows on ARM, which does not work yet: use [the no-install way](#no-install-gemini-notebook-or-gemini) |
-| A package is missing | Start the command with `.venv\Scripts\python` (Mac: `.venv/bin/python`) |
+| `video=0/1 clips`, `moved in` | Normal messages; your original video was not touched |
+| `No module named …`, `packages not installed` | Start the command with `.venv\Scripts\python` (Mac: `.venv/bin/python`) |
+| It seems stuck | Transcription prints progress about every 20 seconds. Without a card, an hour of lecture takes about an hour |
 | The model download fails | Hospital networks often block it. Try a phone hotspot; it resumes |
 | Anything else | In the tool folder, run `.venv\Scripts\python scripts/check_setup.py` (Mac: `.venv/bin/python scripts/check_setup.py`) and paste its output to Claude |
 
@@ -208,14 +214,17 @@ model is used: fine for English, **many mistakes on Mandarin**. Two ways out:
 
 This uses Google's web pages instead of this tool. You get notes, not the page that jumps back to the video. Files are uploaded to
 Google, so **not with patient information**. Use a personal Google account; a school or hospital may have switched these off.
+We only tried this on a computer with a paid Google account; **phones and free accounts are untested**, though Google's pages say free accounts work.
 
 | You have | Use | Note |
 |---|---|---|
 | A public YouTube video or a PDF handout | [Gemini Notebook](https://notebook.google.com) (formerly NotebookLM): new notebook, paste the link or upload the file, then paste text 1 | It reads the YouTube captions, not the picture |
 | Your own recording, up to 10 minutes | [Gemini](https://gemini.google.com): upload the MP3, then paste text 2 | Free accounts: 10 minutes of audio at a time; paid: 3 hours |
-| A longer recording | Gemini Notebook: upload it (up to 200 MB per file), then paste text 1 | The notes have no times |
+| A longer recording | Gemini Notebook: new notebook, upload it (MP3, M4A or WAV, up to 200 MB per file), then paste text 1 | The notes have no times; a citation shows the words it heard |
 
-Text 1, for Gemini Notebook:
+A recording in iPhone Voice Memos: tap it → More (⋯) → Share → "Save to Files", then pick it from Files when uploading (from [Apple's guide](https://support.apple.com/guide/iphone/export-a-recording-to-files-iph831c37815/ios); we have not tried this step).
+
+Text 1, for Gemini Notebook, in the notebook's chat box:
 
 ```text
 Using only the sources I added, write notes on [topic]: the main point in one sentence first, then sections, with a citation for every line. If the sources do not cover something, write "not mentioned". End with three questions to test me, without the answers.
@@ -227,12 +236,12 @@ Text 2, for Gemini:
 This is a [length] recording in [language] about [topic]. Turn it into step-by-step notes in order. For each step give the start time (min:sec), what is done, and the speaker's own words. If you cannot hear something clearly, write "not sure"; do not guess. End with the three places I should check against the recording.
 ```
 
-**Always check the numbers yourself.** We tried each once, with Chinese versions of these texts, and both had an error:
+**Always check the numbers yourself.** We tried similar texts in Chinese, once each, and both had an error:
 
 - For a YouTube video it wrote 3.4 where the video says 3.5 to 4. That video's automatic captions are garbled, and it read those. Click a citation number to see what it read.
 - For a 91-second recording all 10 steps were right, but it called a stretch silent in which someone is speaking.
 
-That was on a computer with a paid Google account; phones and free accounts are untested. Limits are from Google's pages for
+Limits are from Google's pages for
 [Gemini](https://support.google.com/gemini/answer/14903178?hl=en) and [Gemini Notebook](https://support.google.com/notebooklm/answer/16215270?hl=en), 2026-12-25.
 
 ## What leaves your computer
