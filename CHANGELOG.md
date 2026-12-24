@@ -73,6 +73,16 @@ card, and with four openly licensed lectures checked slide by slide against the 
 - Both READMEs start with a step-by-step first run for Windows and Mac: download sizes,
   waiting times, cost, and what leaves the computer. Intel Macs use MacPorts, because Homebrew stopped
   shipping ready-made Intel packages in September 2026.
+- **The READMEs open with "which one are you?"**: a paid Claude plan and a computer lead to the install steps; a
+  phone, free accounts or a computer you cannot install on lead to a no-install way with Gemini
+  Notebook or Gemini, with the texts to paste and the errors seen when trying it.
+- **Claude Code is part of step 1**, with the lines that let the computer find it. Its Windows installer does not do
+  that itself, so on a new computer `claude` was not found. The steps also say how to get back to
+  the tool folder and how to copy a folder's full location.
+- **The text to paste no longer says "the recording has no patient information".** For your own lecture it
+  is a blank only you can fill in, after checking.
+- The READMEs state the limits of Groq (the key lasts for one window; audio per hour and per day) and that Windows on
+  ARM does not work yet.
 - `extract_slides.py --interval` defaults to 5 (was 15).
 - The example gallery moves to <https://lecture.drpwchen.com/>. It links to the course page, and says on
   every page that these notes were checked and their captions corrected, which a first run is not.

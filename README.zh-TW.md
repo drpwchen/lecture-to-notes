@@ -4,6 +4,15 @@
 
 [English](README.md) · **繁體中文**
 
+把演講錄影、錄音、講義變成點得回影片的筆記。**先看你是哪一種人：**
+
+| 你的情況 | 走這條 |
+|---|---|
+| 有 Windows 或 Mac 電腦，也有付費的 Claude（Pro 以上） | [照步驟安裝](#第一次使用沒寫過程式也可以)。沒寫過程式也可以，約 30 分鐘 |
+| 只有手機或平板、AI 都用免費帳號、電腦不能裝東西 | [免安裝的做法](#免安裝用-gemini-notebook-或-gemini)。這個工具不能裝在手機和平板上 |
+| 有 ChatGPT 或 Gemini 訂閱，沒有付費的 Claude | 先走[免安裝的做法](#免安裝用-gemini-notebook-或-gemini)。安裝步驟只用 Claude Code 走完過；ChatGPT 的 Codex 試過一次，沒能啟動；Google 的 Antigravity 沒測過 |
+| 錄音或投影片裡有病人資料 | 兩條都不要用，內容會送到外面的 AI 公司 |
+
 ![lecture-to-notes — 把影片、錄音、投影片、照片變成結構化、可回溯的筆記](docs/assets/hero.zh.png)
 
 把演講／研討會錄影變成有投影片、可回溯的結構化筆記，並輸出招牌的
@@ -29,60 +38,87 @@ LLM 只在最後一步負責寫，而且只能根據前面產生的證據寫。
 
 ## 第一次使用（沒寫過程式也可以）
 
-照順序做，大約 30 分鐘，大部分在等下載。
+照順序做，大約 30 分鐘，大部分在等下載。不能安裝的人直接看[免安裝的做法](#免安裝用-gemini-notebook-或-gemini)。
 
 **開始前先知道**
 
 | | |
 |---|---|
-| 要下載多少 | 程式與套件 1 GB 以內，加上語音模型 0.5 GB（有 NVIDIA 顯示卡的電腦是 3.1 GB）。硬碟留 5 GB。都只下載一次 |
-| 要花多少錢 | 工具免費。寫筆記要用 AI，這裡用 [Claude Code](https://claude.com/claude-code)，需要付費的 Claude 方案 |
-| 一小時的課要等多久 | 有 NVIDIA 顯示卡：幾分鐘到十幾分鐘。沒有（多數筆電、所有 Mac）：約 30 到 90 分鐘，用 Groq 則是幾分鐘。寫筆記另計 |
+| 需要什麼電腦 | Windows 10／11 或 Mac。**ARM 版 Windows（多數 Snapdragon 筆電）目前裝不起來**，有個必要套件沒有 ARM 版。查法：設定 → 系統 → 關於，「系統類型」寫 ARM 就是 |
+| 要下載多少 | 程式與套件約 1 GB，加上語音模型 0.5 GB（有 NVIDIA 顯示卡的電腦是 3.1 GB）。硬碟留 5 GB。都只下載一次 |
+| 要花多少錢 | 工具免費。寫筆記要用 AI，這裡用 [Claude Code](https://claude.com/claude-code)，需要付費的 Claude 方案（Pro 以上）。這份步驟不能用 Claude 免費帳號或 ChatGPT 訂閱來做 |
+| 一小時的課要等多久 | 有 NVIDIA 顯示卡：幾分鐘到十幾分鐘。沒有（多數筆電、所有 Mac）：約 30 到 90 分鐘；用 Groq 會快很多，但[有額度](#中文課電腦沒有-nvidia-顯示卡)。寫筆記另計 |
 | 什麼會離開電腦 | 錄音和影片留在你的電腦。寫筆記時，**逐字稿和投影片會送給 Claude**。所以有病人資料的錄音不要用 |
 
-### 步驟 1　裝四個程式
+### 步驟 1　裝五個程式
+
+Python、Git、FFmpeg、Pandoc，加上 Claude Code。已經裝過的那一行可以跳過，但 Python 一定要有 3.12 版。
 
 <details open><summary><b>Windows</b></summary>
 
 按「開始」，輸入 `PowerShell`，打開它。一行一行貼上，每行按 Enter，等它跑完再貼下一行。
-第一次會問你同不同意條款，按 `Y`。
+問你同不同意條款，按 `Y` 再按 Enter；跳出「是否允許變更」的視窗，按「是」。
 
 ```powershell
 winget install Python.Python.3.12
 winget install Git.Git
 winget install Gyan.FFmpeg
 winget install JohnMacFarlane.Pandoc
+irm https://claude.ai/install.ps1 | iex
 ```
 
-做完**把視窗關掉，重開一個 PowerShell**，不然它找不到剛裝好的程式。
+最後一行是 Claude Code，下載時畫面不會動。裝完它會用英文提醒 `is not in your PATH`：電腦還不知道去哪裡找 `claude`。
+把下面兩行一起貼上，按 Enter，沒有出現任何字就是成功：
+
+```powershell
+$currentPath = [Environment]::GetEnvironmentVariable('PATH', 'User')
+[Environment]::SetEnvironmentVariable('PATH', ("$currentPath;$env:USERPROFILE\.local\bin" -replace ';+', ';').TrimStart(';'), 'User')
+```
+
+做完**把視窗關掉，重開一個 PowerShell**，不然它找不到剛裝好的程式。輸入 `claude --version`，看到版本號就可以往下。
 </details>
 
 <details><summary><b>Mac，Apple 晶片</b>（M1 以後，macOS 15 以上）</summary>
 
-不確定是哪一種：左上角蘋果選單 → 「關於這台 Mac」，寫 M 開頭是 Apple 晶片，寫 Intel 看下一段。
+不確定是哪一種：左上角蘋果選單 → 「關於這台 Mac」。寫 M 開頭，而且 macOS 是 15 以上，照這段；寫 Intel，或 macOS 14 以前，看下一段。
 
-打開「終端機」。還沒裝過 Homebrew 的話，先照 <https://brew.sh> 首頁那一行安裝，
-裝完把它最後印出的 `Next steps` 那幾行也貼上執行。然後：
+打開「終端機」。還沒裝過 Homebrew 的話，先貼這一行。它會問電腦密碼（打字時畫面不會動，是正常的），再按 Return 繼續：
+
+```bash
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+```
+
+裝完往上找 `Next steps`，把它下面要你執行的那幾行也貼上。然後一行一行貼：
 
 ```bash
 brew install python@3.12 git ffmpeg pandoc
+curl -fsSL https://claude.ai/install.sh | bash
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
 ```
+
+第二行裝 Claude Code，第三行讓電腦找得到它。做完**關掉終端機，重開一個**，輸入 `claude --version`，看到版本號就可以往下。
 </details>
 
 <details><summary><b>Mac，Intel</b>（或 macOS 14 以前的 Mac）</summary>
 
 Homebrew 從 2026 年 9 月起不再提供 Intel 的現成套件，照上一段裝會變成在你的電腦上編譯，要好幾個小時。改用 MacPorts：
 
-1. 打開「終端機」，執行 `xcode-select --install`，在跳出的視窗按「安裝」，等它裝完。
+1. 打開「終端機」，執行 `xcode-select --install`，在跳出的視窗按「安裝」，等它裝完。Git 也在裡面。
 2. 到 <https://www.macports.org/install.php> 下載符合你 macOS 版本的 `.pkg`，點兩下安裝。
-3. 關掉終端機，重開一個，執行（會問你的電腦密碼，輸入時不會顯示）：
+3. 關掉終端機，重開一個，一行一行貼（會問你的電腦密碼，輸入時不會顯示）：
 
 ```bash
 sudo port install python312 ffmpeg pandoc
+curl -fsSL https://claude.ai/install.sh | bash
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
 ```
+
+第二行裝 Claude Code（要 macOS 13 以上），第三行讓電腦找得到它。再**關掉終端機，重開一個**，輸入 `claude --version`，看到版本號就可以往下。
 </details>
 
 ### 步驟 2　下載這個工具
+
+在剛才重開的視窗，一行一行貼：
 
 <details open><summary><b>Windows</b></summary>
 
@@ -111,24 +147,52 @@ python3.12 -m venv .venv
 安裝套件那行要等幾分鐘。最後一行會檢查電腦：看到「可以開始了」就成功；有 `[!!]` 就照它寫的指令做，再檢查一次。
 （最後若出現 `new release of pip` 的提示，不用理它。）
 
+現在你的使用者資料夾裡多了一個 `lecture-to-notes`，這就是「工具資料夾」。
+**之後每次重開視窗，都要先輸入 `cd ~/lecture-to-notes` 回到這裡**，再做別的事。
+
 ### 步驟 3　先用附的影片練習一次
 
-`examples/first-run/` 裡有一支 91 秒的英文超音波教學。在同一個視窗輸入 `claude` 打開 Claude Code
-（還沒裝的話看[這篇](https://drpwchen.com/posts/getting-started/)），貼上：
+`examples/first-run/` 裡有一支 91 秒的英文超音波教學。在同一個視窗輸入這兩行，打開 Claude Code：
 
-> 請讀 SKILL.md，把 examples/first-run 裡的課程整理成筆記網頁。講者說英文，錄音沒有病人資料。筆記用繁體中文。先跑 scripts/check_setup.py 和 scripts/route_inputs.py，照印出來的順序做，不用寫進 vault。做完核對一遍筆記和投影片，再告訴我網頁檔在哪裡。
+```text
+cd ~/lecture-to-notes
+claude
+```
 
-它執行指令前會問你同不同意，按同意即可。第一次會下載 0.5 GB 的語音模型。
-成品在 `examples/first-run/_lecture/影片筆記整合.html`，點兩下用瀏覽器打開：點任何一條筆記，影片會跳到那一秒。
+第一次會打開瀏覽器，用你付費的 Claude 帳號登入；回到視窗後問你信不信任這個資料夾，選 Yes。
+看到可以打字的輸入框，把下面整段貼進去，按 Enter：
+
+```text
+請讀 SKILL.md，把 examples/first-run 裡的課程整理成筆記網頁。講者說英文，這是工具附的公開教學影片。筆記用繁體中文。先跑 scripts/check_setup.py 和 scripts/route_inputs.py，照印出來的順序做，不用存進筆記軟體（vault）。做完核對一遍筆記和投影片，再告訴我網頁檔在哪裡。
+```
+
+它執行指令前會用英文問你，看過之後選 Yes。第一次會下載 0.5 GB 的語音模型。
+
+成品是 `影片筆記整合.html`。打開放它的資料夾，點兩下，點任何一條筆記，影片會跳到那一秒：
+
+- **Windows**：打開檔案總管，在上方的網址列貼上 `%USERPROFILE%\lecture-to-notes\examples\first-run\_lecture`，按 Enter。
+- **Mac**：在 Finder 按 Shift＋Command＋G，貼上 `~/lecture-to-notes/examples/first-run/_lecture`，按 Return。
 
 ### 步驟 4　換成你自己的課
 
-1. 開一個新資料夾，把同一堂課的檔案都放進去：影片、錄音、講義 PDF、投影片照片都可以。PowerPoint 要先另存成 PDF。
-2. 把步驟 3 那段話的資料夾換成你的，語言改成中文、英文或中英夾雜。**語言選錯，逐字稿會整份不能用。**
+中文課，電腦又沒有 NVIDIA 顯示卡：先看[下一段](#中文課電腦沒有-nvidia-顯示卡)再開始。
 
-隔天再用時，先開 PowerShell（Mac 是終端機），輸入 `cd ~/lecture-to-notes` 回到這個資料夾，再輸入 `claude`。
+1. 在桌面開一個新資料夾，例如「我的課」，把同一堂課的檔案都放進去：影片、錄音、講義 PDF、投影片照片都可以。PowerPoint 要先另存成 PDF。
+2. 複製這個資料夾的完整位置。
+   - **Windows 11**：對資料夾按右鍵 →「複製路徑」（英文是 Copy as path）。**Windows 10**：按住 Shift 再按右鍵，才會出現這一項。
+   - **Mac**：對資料夾按右鍵，按住 Option 鍵，選「拷貝⋯⋯作為路徑名稱」。
+3. 把下面這段貼到記事本（Mac 是「文字編輯」），三個【】連括號一起換成你的內容：
 
-想先看它打算做什麼，或想自己一步一步跑：
+```text
+請讀 SKILL.md，把這個資料夾裡的課程整理成筆記網頁：【貼上資料夾的完整位置】。講者說【中文、英文或中英夾雜，選一個】。病人資料：【自己確認過，才填「我確認過，沒有病人資料」】。筆記用繁體中文。先跑 scripts/check_setup.py 和 scripts/route_inputs.py，照印出來的順序做，不用存進筆記軟體（vault）。做完核對一遍筆記和投影片，再告訴我網頁檔在哪裡。
+```
+
+4. 打開 PowerShell（Mac 是終端機），輸入 `cd ~/lecture-to-notes`，再輸入 `claude`，把填好的整段貼進去。Claude Code 還開著的話，直接貼就好。
+
+- **語言選錯，逐字稿會整份不能用。**
+- **病人資料那一格只有你能填。** 錄音、畫面、投影片都要確認：姓名、病歷號、臉、可以認出是誰的病例。有，或不確定，就不要用這個工具。
+
+（選做）想先看它打算做什麼，或想自己一步一步跑，在工具資料夾輸入：
 
 ```powershell
 .venv\Scripts\python scripts/route_inputs.py "你的資料夾"
@@ -138,23 +202,62 @@ python3.12 -m venv .venv
 
 ### 中文課、電腦沒有 NVIDIA 顯示卡
 
+不知道有沒有：Windows 打開工作管理員 →「效能」，左邊的 GPU 名稱有 NVIDIA 才算有。Mac 都沒有。
+
 這種電腦預設用小的語音模型，英文夠用，**中文錯字會很多**。兩個選擇：
 
-- **錄音沒有病人資料**：用 Groq（免費）。到 <https://console.groq.com/keys> 申請金鑰，打開 Claude Code **之前**，在同一個視窗輸入
-  `$env:GROQ_API_KEY = "你的金鑰"`（Mac：`export GROQ_API_KEY=你的金鑰`）。錄音會上傳到 Groq，又快又準。金鑰不要貼進 AI 對話。
+- **自己確認過沒有病人資料**：用 Groq（免費），錄音會上傳到 Groq，又快又準。
+  1. 到 <https://console.groq.com/keys> 申請金鑰（`gsk_` 開頭的一串字）。
+  2. 還在 Claude Code 裡的話，先輸入 `/exit` 離開。
+  3. 在 PowerShell 輸入 `$env:GROQ_API_KEY = "你的金鑰"`（Mac：`export GROQ_API_KEY="你的金鑰"`），再於同一個視窗輸入 `claude`。金鑰不要貼進 AI 對話。
+  - 金鑰只在這個視窗有效，**關掉視窗就要重新輸入**。上課時存進電腦的金鑰，這個工具讀不到，也要這樣再輸入一次。
+  - 官方列的基本額度是[每小時 30 分鐘錄音、每天 2 小時](https://console.groq.com/docs/rate-limits)（2026-12-25 查），你的帳號以[額度頁](https://console.groq.com/settings/limits)為準。超過時它會先等，等太久會停下，過一陣子再請 Claude 接著做。
 - **錄音要留在電腦裡**：跟 Claude 說「轉錄用 --model medium」。多下載 1.5 GB，慢約三倍，比小模型準，仍要自己核對。
 
 ### 卡住時
 
 | 看到什麼 | 怎麼辦 |
 |---|---|
-| `winget`、`git`、`py`、`ffmpeg` 找不到 | 關掉視窗重開一個。還是不行就重跑步驟 1 那一行 |
-| `No matching distribution found for rapidocr-onnxruntime` | Python 不是 3.12。刪掉 `.venv` 資料夾，重做步驟 2，第一行要用 `py -3.12`（Mac 是 `python3.12`） |
+| `winget`、`git`、`py`、`ffmpeg`、`brew`、`port` 找不到（`not recognized`、`command not found`） | 關掉視窗重開一個。還是不行就重跑步驟 1 那一行 |
+| `claude` 找不到 | 重做步驟 1 裡有 `PATH` 的那幾行（Windows 兩行、Mac 一行），關掉視窗重開，`cd ~/lecture-to-notes` 再輸入 `claude`。還是不行，重跑安裝 Claude Code 那一行 |
+| 找不到 `SKILL.md`、`scripts/…` 或 `.venv` | 視窗不在工具資料夾。輸入 `cd ~/lecture-to-notes` 再試 |
+| `No matching distribution found for rapidocr-onnxruntime` | Python 不是 3.12。刪掉 `.venv` 資料夾，從步驟 2 有 `venv` 的那一行重做，開頭要用 `py -3.12`（Mac 是 `python3.12`） |
+| `No matching distribution found for pyclipper` | 多半是 ARM 版 Windows，目前裝不起來，改走[免安裝的做法](#免安裝用-gemini-notebook-或-gemini) |
 | `video=0/1 clips`、`moved in` | 正常訊息，你的原始影片沒有被動到 |
 | `找不到套件`、`No module named …` | 指令開頭要用 `.venv\Scripts\python`（Mac：`.venv/bin/python`） |
 | 模型下載失敗 | 醫院網路常會擋，改用手機熱點再跑一次，會接著下載 |
 | 看起來停住了 | 轉錄時每 20 秒左右會印一次進度。沒有顯示卡時，一小時的課要跑一小時上下 |
-| 其他 | 跑 `check_setup.py`，把畫面整段貼給 Claude，請它幫你修 |
+| 其他 | 在工具資料夾輸入 `.venv\Scripts\python scripts/check_setup.py`（Mac：`.venv/bin/python scripts/check_setup.py`），把畫面整段貼給 Claude，請它幫你修 |
+
+### 免安裝：用 Gemini Notebook 或 Gemini
+
+不用這個工具，用 Google 的網頁做。做得出筆記，做不出能點回影片的同步網頁。檔案會上傳到 Google，**有病人資料就不要用**。
+請用個人的 Google 帳號，學校或醫院的帳號可能被管理員關掉這些功能。
+
+| 手上有什麼 | 用什麼 | 要注意 |
+|---|---|---|
+| YouTube 公開影片，或講義 PDF | [Gemini Notebook](https://notebook.google.com)（以前叫 NotebookLM）：新增筆記本，貼上網址或上傳檔案，再貼第一段話 | 它讀的是 YouTube 字幕，不看畫面 |
+| 自己的錄音，10 分鐘以內 | [Gemini](https://gemini.google.com)：上傳 MP3，再貼第二段話 | 免費版一次最多 10 分鐘錄音，付費版 3 小時 |
+| 更長的錄音 | Gemini Notebook：上傳錄音（一個檔最大 200 MB），再貼第一段話 | 筆記沒有時間點 |
+
+第一段話，給 Gemini Notebook：
+
+```text
+用我放進來的來源，整理一份「【主題】」的繁體中文筆記：先一句話重點，再分段整理，每一條都附出處。來源沒講的就寫「沒有提到」。最後出三題考我，先不要給答案。
+```
+
+第二段話，給 Gemini：
+
+```text
+這是一段【幾分鐘】的【語言】【主題】錄音。請照順序整理成繁體中文步驟筆記，每一步寫：開始時間（分:秒）、做什麼、講者的原句。聽不清楚就寫「不確定」，不要猜。最後列出我該回錄音核對的三個地方。
+```
+
+**數字一定要自己核對。** 我們各試一次，都有錯：
+
+- 一支 YouTube 影片，它把 3.5 到 4 寫成 3.4。那支影片的自動字幕是亂的，它照著讀。點筆記上的出處數字，就能看到它讀了什麼。
+- 一段 91 秒的錄音，10 個步驟都對，但它說某一段是靜音，其實有人在講話。
+
+試的時候用電腦和付費的 Google 帳號；手機和免費帳號沒有實測，額度是 2026-12-25 查 [Google](https://support.google.com/gemini/answer/14903178?hl=en) [官方頁](https://support.google.com/notebooklm/answer/16215270?hl=en)的。
 
 ## 什麼會離開你的電腦
 
