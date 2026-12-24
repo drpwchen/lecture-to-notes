@@ -32,6 +32,7 @@ card, and with four openly licensed lectures checked slide by slide against the 
 - The first transcript line of a segment no longer starts before the segment.
 - `route_inputs.py` lists bilingual captions and exact pictures as a step; they were defaults that
   the printed plan left out.
+- Without a card the plan asks for word times, so captions are cut into shorter sentences.
 - A transcript that stops early is reported; a decoder failure is no longer blamed on the
   language; the page is titled after the material folder, not `_lecture`; the line above the
   transcript names the engine that was really used; captured output is UTF-8 on Windows.

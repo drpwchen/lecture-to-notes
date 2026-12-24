@@ -39,6 +39,7 @@ def _argv(out, start):
 
 def test_without_a_card_the_plan_needs_no_card_no_key_and_no_ollama(tmp_path):
     out = _plan(tmp_path, "--json")
+    assert "--word-timestamps" in _argv(out, "transcribe ")     # captions are cut by the word
     assert _argv(out, "transcribe ")[-4:] == ["--device", "cpu", "--model", "small"]
     assert _argv(out, "VLM signals")[-2:] == ["--vlm-engine", "none"]
     assert _argv(out, "web viewer export")[-2:] == ["--export", "--no-compress"]
@@ -56,6 +57,8 @@ def test_groq_only_with_a_key_and_never_against_asr_cpu(tmp_path):
 def test_the_plan_a_person_reads(tmp_path):
     out = _plan(tmp_path)
     assert "easiest: let an AI agent do it" in out and "Read SKILL.md" in out
+    if os.name == "nt":
+        assert "\\" not in out.split("== or run it yourself")[1]     # pastes into Git Bash too
     assert "Stage" not in out.split("== or run it yourself")[1]
     zh = _plan(tmp_path, env={"LTN_LANG": "zh"})
     assert "把聲音變成逐字稿" in zh and "還沒有執行任何東西" in zh

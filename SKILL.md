@@ -343,7 +343,8 @@ exactly one video.
 A single talk gets the synced HTML viewer by default, not just workshops.
 ==Defaults, not extras==: a talk that is not in the reader's language → bilingual captions
 (`captions.py`); a hands-on demo → exact frames (`grab_frames.py`); L3 written as in
-`docs/stage-f-contract.md` ("How a segment is written"). A page for the web from openly licensed material → `export_web.py
+`docs/stage-f-contract.md` ("How a segment is written"), then checked against the transcript and
+pictures by an agent that did not write it. A page for the web from openly licensed material → `export_web.py
 --publish`. Details: `reference/pipeline.md#web-export`.
 ==Stage F authors the segment plan itself== (JSON list:
 seg/start/end/slug/title_zh, derived from the transcript + slide topics — no

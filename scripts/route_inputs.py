@@ -199,7 +199,7 @@ def build_plan(buckets, in_dir, out_dir, no_gpu=False, asr=None, vlm=None):
     if speech_files:
         # Extra flags for a machine without an NVIDIA card.
         asr_flags = ([] if not no_gpu
-                     else ["--device", "cpu", "--model", "small"] if stay_local or asr == "cpu"
+                     else ["--word-timestamps", "--device", "cpu", "--model", "small"] if stay_local or asr == "cpu"
                      else ["--engine", "groq"])
         use_groq = "groq" in asr_flags
         if use_groq:
@@ -510,7 +510,9 @@ def short_cmd(step):
     script = step["argv"][1]
     if os.path.normcase(os.getcwd()) == os.path.normcase(SKILL_DIR):
         script = os.path.relpath(script)
-    return " ".join([python_cmd(), _q(script)] + [_q(a) for a in step["argv"][2:]])
+    line = " ".join([python_cmd(), _q(script)] + [_q(a) for a in step["argv"][2:]])
+    # forward slashes work in PowerShell and in Git Bash, which AI agents use on Windows
+    return line.replace("\\", "/") if os.name == "nt" else line
 
 
 def agent_prompt(plan):
