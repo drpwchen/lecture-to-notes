@@ -45,17 +45,18 @@ Outputs slide_NNN.jpg (1-based, zero-padded to 3) plus _crop_meta.json. Any
 slide_*.jpg left by a previous run of THIS tool in the output directory is
 removed first, so the images and the metadata never disagree.
 """
-import argparse, fitz, json, os, sys
+import argparse, json, os, sys
 
 try:
     sys.stdout.reconfigure(encoding="utf-8")
 except Exception:
     pass
 
-try:
+try:      # after the lines above: a missing package must not end the script before they ran
+    import fitz
     import numpy as np
-except ImportError:
-    raise SystemExit("numpy required: pip install numpy")
+except ImportError as e:
+    raise SystemExit(f"{e}. This script needs PyMuPDF and numpy: pip install PyMuPDF numpy")
 
 SLIDE_RE_PREFIX = "slide_"
 

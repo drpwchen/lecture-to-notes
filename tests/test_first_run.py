@@ -6,6 +6,7 @@ they are missing; the first-run CI job installs everything and runs them all.
 import ast
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -154,6 +155,7 @@ def test_captured_output_is_utf8_whatever_the_code_page():
 
 # Loads a script as its own process would, up to main(), then prints what the stages print.
 # A package that is not installed here ends the loading early; the output is set up before that.
+# A script that ends itself (SystemExit) goes no further, so only its message is looked at.
 _LOAD_AND_PRINT = """
 import os, runpy, sys
 path = sys.argv[1]
@@ -170,6 +172,21 @@ print("\\u5b8c\\u6210 \\u2713")
 """
 
 
+def _output_problem(code, out, err):
+    """What is wrong with how a script printed, or None. Ending because a package is missing
+    is fine if it says so in words that can be read: stderr never raises, it turns what the
+    code page lacks into \\uXXXX."""
+    if "UnicodeEncodeError" in err:
+        return "stops at the first Chinese character: " + err[-200:]
+    if code == 0:
+        return None if "完成 ✓" in out else "prints something else: " + out[-200:]
+    if "Traceback" in err or not err.strip():
+        return "stops without a message: " + err[-200:]
+    if re.search(r"\\u[0-9a-f]{4}", err):
+        return "its message cannot be read: " + err[-200:]
+    return None
+
+
 def _runnable():
     found = []
     for top in ("scripts", "tools", "ocr_bench"):
@@ -181,19 +198,38 @@ def _runnable():
     return found
 
 
-def test_no_script_stops_at_a_chinese_name_when_its_output_is_captured():
-    """Windows gives a pipe or a log file cp1252 or cp950, and print() then raises."""
-    env = {k: v for k, v in os.environ.items() if k != "PYTHONUTF8"} | {"PYTHONIOENCODING": "cp1252"}
+def _load_and_print(path, *flags):
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONUTF8", "PYTHONPATH")} | {"PYTHONIOENCODING": "cp1252"}
+    r = subprocess.run([sys.executable, "-B", *flags, "-c", _LOAD_AND_PRINT, str(path)], capture_output=True, env=env, timeout=120)
+    return _output_problem(r.returncode, r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace"))
 
-    def run(path):
-        return subprocess.run([sys.executable, "-B", "-c", _LOAD_AND_PRINT, path], capture_output=True, env=env, timeout=120)
+
+@pytest.mark.parametrize("flags", [(), ("-S",)], ids=["packages as installed here", "no packages at all"])
+def test_no_script_stops_at_a_chinese_name_when_its_output_is_captured(flags):
+    """Windows gives a pipe or a log file cp1252 or cp950, and print() then raises. Without
+    packages (-S) a script that imports one before it sets up its output is caught everywhere."""
     scripts = _runnable()
     assert len(scripts) > 50
     with ThreadPoolExecutor(4) as pool:
-        results = list(pool.map(run, scripts))
-    bad = {os.path.relpath(p, REPO): r.stderr.decode("utf-8", "replace")[-200:] for p, r in zip(scripts, results)
-           if r.returncode or "完成 ✓" not in r.stdout.decode("utf-8", "replace")}
-    assert not bad, bad
+        problems = list(pool.map(lambda p: _load_and_print(p, *flags), scripts))
+    bad = [f"{os.path.relpath(p, REPO)} {why}" for p, why in zip(scripts, problems) if why]
+    assert not bad, "\n".join(bad)
+
+
+@pytest.mark.parametrize("source, problem", [
+    ("import no_such_package\nimport sys\nsys.stdout.reconfigure(encoding='utf-8')", "stops at the first"),
+    ("print('缺少套件')", "stops at the first"),
+    ("raise SystemExit('缺少套件')", "cannot be read"),
+    ("raise SystemExit(2)", "without a message"),
+    ("raise SystemExit('requests is not installed: pip install requests')", None),
+    ("import sys\nsys.stderr.reconfigure(encoding='utf-8')\nraise SystemExit('缺少套件')", None),
+    ("import sys\nsys.stdout.reconfigure(encoding='utf-8')\nimport no_such_package", None),
+])
+def test_what_counts_as_an_output_problem(tmp_path, source, problem):
+    script = tmp_path / "script.py"
+    script.write_text(source, encoding="utf-8")
+    found = _load_and_print(script)
+    assert (problem in (found or "")) if problem else found is None, found
 
 
 def test_text_from_other_programs_is_read_as_utf8():

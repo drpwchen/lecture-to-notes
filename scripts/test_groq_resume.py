@@ -16,9 +16,9 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-import requests  # noqa: E402
+import groq_asr  # noqa: E402  (first: it sets the output to UTF-8)
 
-import groq_asr  # noqa: E402
+import requests  # noqa: E402
 
 
 class _Resp:

@@ -45,6 +45,8 @@ card, and with four openly licensed lectures checked slide by slide against the 
   program on Windows.** 18 scripts, `tools/first_run.py` and `gpu_check.py` among them, still used
   the Windows code page there. What the stages read back from ffmpeg and from each other is UTF-8 too;
   a Chinese file name could stop `process_slide_deck.py`.
+  The output is set up before any package is imported, so this also holds while one is missing;
+  `crop_multiup_pdf.py` then names the packages it needs.
 
 ### Added
 

@@ -77,6 +77,12 @@ import re
 import sys
 import time
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+from _common import (say, atomic_write_json, contained_path, die_on_unsafe_path,  # noqa: E402
+                     require_network_allowed)
+
 try:
     import requests
 except ImportError:
@@ -87,11 +93,6 @@ except ImportError:
           "installed.\n  Fix with: pip install requests", file=sys.stderr)
     sys.exit(2)
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-if HERE not in sys.path:
-    sys.path.insert(0, HERE)
-from _common import (say, atomic_write_json, contained_path, die_on_unsafe_path,  # noqa: E402
-                     require_network_allowed)
 from provenance import record as record_provenance  # noqa: E402
 
 try:
