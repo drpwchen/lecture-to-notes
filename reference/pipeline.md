@@ -721,7 +721,8 @@ fix==: keep the words, mark it in the translation (`〔應為…〕`) and in the
 ```json
 {"url": "https://www.youtube.com/watch?v=…", "title": "…", "author": "…",
  "license": "CC BY 4.0", "license_url": "https://…", "changes": "what this page changed",
- "page_url": "optional: the page to credit when url is a bare media file"}
+ "page_url": "optional: the page to credit when url is a bare media file",
+ "notice": "optional: one line for the reader, shown at the top of the page"}
 ```
 
 `url` is a YouTube address or an https media file. Output is `DIR/index.html` +

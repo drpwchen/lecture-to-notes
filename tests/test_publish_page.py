@@ -28,7 +28,8 @@ import online_media  # noqa: E402
 
 YT = "https://www.youtube.com/watch?v=1Eu3AciqStw"
 SOURCE = {"url": YT, "title": "A workshop", "author": "Dr <b>Example</b>", "license": "CC BY",
-          "license_url": "https://creativecommons.org/licenses/by/3.0/", "changes": "notes added"}
+          "license_url": "https://creativecommons.org/licenses/by/3.0/", "changes": "notes added",
+          "notice": "Checked <i>twice</i>"}
 PLAN = [{"seg": 1, "start": "00:00", "end": "01:00", "slug": "first", "title_zh": "第一段"},
         {"seg": 2, "start": "01:00", "end": "02:00", "slug": "second", "title_zh": "第二段"}]
 
@@ -97,6 +98,7 @@ def test_csp_allows_the_player_and_nothing_more(site):
 def test_credit_is_shown_and_escaped(site):
     assert "Dr &lt;b&gt;Example&lt;/b&gt;" in site["page"]
     assert "creativecommons.org/licenses/by/3.0/" in site["page"] and "notes added" in site["page"]
+    assert '<p class="home-notice">Checked &lt;i&gt;twice&lt;/i&gt;</p>' in site["page"]
 
 
 def test_link_preview_tags_are_absolute(site):

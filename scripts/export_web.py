@@ -1297,6 +1297,7 @@ def render_home(timeline):
                                                               if s["segment_id"] in thumbs), None)
     overview = (f'<button class="btn ghost home-card is-overview" type="button" data-segment-id="{over["segment_id"]}" '
                 f'data-file="{escq(over["media_file"])}" data-t="{over["start_sec"]}">先看{esc(over["title"])}</button>') if over else ""
+    notice = f'<p class="home-notice">{esc(CREDIT["notice"])}</p>' if CREDIT.get("notice") else ""
     return (f'<section id="home" class="note-panel home-panel"><div class="home-hero{"" if cover else " no-cover"}">'
             + (f'<button class="home-cover" type="button" data-watch tabindex="-1" aria-hidden="true">'
                f'<img src="{cover}" alt=""></button>' if cover else "")
@@ -1304,7 +1305,7 @@ def render_home(timeline):
             f'<div class="home-sub">{type_badge_html()}{" · ".join(facts)}</div>'
             f'<p class="home-how">{how_line()}</p>'
             f'<div class="home-actions"><button class="btn" id="home-start" type="button" data-watch>{icon("play")}'
-            f'<span id="home-start-label">從第 1 段開始看</span></button>{overview}</div>'
+            f'<span id="home-start-label">從第 1 段開始看</span></button>{overview}</div>{notice}'
             f'<div class="home-progress" id="home-progress" hidden><span id="home-progress-text"></span>'
             f'<button class="text-btn" id="home-restart" type="button">從頭開始</button></div></div></div>'
             f'<div class="seg-ctl home-tabs" id="home-tabs" hidden><button type="button" data-home-tab="list" aria-pressed="true">分段看</button>'

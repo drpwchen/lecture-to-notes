@@ -53,6 +53,7 @@ card, and with four openly licensed lectures checked slide by slide against the 
 - `build_single_talk_web.py --export --no-compress` keeps the video as it is; the plan uses it
   on computers without a card, where re-encoding took as long as the lecture.
 - Error messages for a missing key, package, program or model say what to do next.
+- `source.json` takes an optional `notice`: one line for the reader at the top of a page.
 
 ### Changed
 
@@ -60,6 +61,8 @@ card, and with four openly licensed lectures checked slide by slide against the 
   waiting times, cost, and what leaves the computer. Intel Macs use MacPorts, because Homebrew stopped
   shipping ready-made Intel packages in September 2026.
 - `extract_slides.py --interval` defaults to 5 (was 15).
+- The example gallery moves to <https://lecture.drpwchen.com/>. It links to the course page, and says on
+  every page that these notes were checked and their captions corrected, which a first run is not.
 
 中文摘要：沒寫過程式的人照 README 就能從安裝走到成品。修掉會讓第一次執行直接失敗的預設模型、影片截圖慢 7 秒、
 同版型投影片被誤刪、PDF 頁面時間平均分配等問題；新增環境檢查、練習影片、依電腦自動選路線的計畫與更新提示。

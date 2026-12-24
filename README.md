@@ -23,12 +23,12 @@ to make that link trustworthy rather than plausible.
 
 ## Showcase 成果展示
 
-**<https://drpwchen.github.io/lecture-to-notes/>**: three openly licensed ultrasound teaching
+**<https://lecture.drpwchen.com/>**: three openly licensed ultrasound teaching
 videos turned into Traditional Chinese notes with this tool. Press a note or a picture and the
 video jumps to that second; the English talks carry Chinese captions, and search works in both
 languages.
 
-[![Showcase: shoulder ultrasound, median nerve, five-step shoulder scan](docs/assets/showcase.jpg)](https://drpwchen.github.io/lecture-to-notes/)
+[![Showcase: shoulder ultrasound, median nerve, five-step shoulder scan](docs/assets/showcase.jpg)](https://lecture.drpwchen.com/)
 
 How they were made, how long each stage took and every corrected word: [`showcase/`](showcase/README.md).
 

@@ -14,7 +14,8 @@ and caption still jumps the player to that second.
    "author":      "Name(s) / channel",
    "license":     "CC BY 4.0",
    "license_url": "https://creativecommons.org/licenses/by/4.0/",
-   "changes":     "one line: what you made from it"}
+   "changes":     "one line: what you made from it",
+   "notice":      "one line for the reader, shown at the top of the page"}
 
 The credit fields are printed on the page: Creative Commons licences ask for title,
 author, licence link and a note that changes were made.
@@ -33,7 +34,7 @@ YT_HOSTS = {"youtube.com", "www.youtube.com", "m.youtube.com", "youtube-nocookie
             "www.youtube-nocookie.com"}
 HOST = re.compile(r"^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\d{2,5})?$")
 MEDIA_PATH = re.compile(r"\.(mp4|m4v|webm|ogv|mp3|m4a|ogg|wav)$", re.I)
-CREDIT_KEYS = ("title", "author", "license", "license_url", "page_url", "changes")
+CREDIT_KEYS = ("title", "author", "license", "license_url", "page_url", "changes", "notice")
 
 
 class SourceError(ValueError):

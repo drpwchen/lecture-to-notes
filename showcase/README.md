@@ -1,6 +1,6 @@
 # 成果展示：怎麼做出來的
 
-網站：<https://drpwchen.github.io/lecture-to-notes/>（內容就是這裡的 [`site/`](site/)，純靜態檔）
+網站：<https://lecture.drpwchen.com/>（內容就是這裡的 [`site/`](site/)，純靜態檔）
 
 三支開放授權的超音波教學影片，用 v0.14.0 從頭跑一次。這一頁寫下設定、花的時間、
 哪些是程式做的、哪些是 AI 或人寫的。
@@ -66,5 +66,15 @@ python tools/build_showcase.py --work <各 out 的上層資料夾> --videos <影
 `.github/workflows/pages.yml` 會把 `site/` 原樣發佈。第一次要先到 repo 的
 Settings → Pages，把 Source 選成「GitHub Actions」。
 
-換成自己的網域：DNS 加一筆 CNAME 指到 `<帳號>.github.io`，在 Settings → Pages 填入網域，
-再把 `showcase.json` 的 `site_url` 改成新網址、重建一次（LINE 與 Facebook 的預覽圖需要完整網址）。
+自訂網域 `lecture.drpwchen.com`：先在 Settings → Pages 的 Custom domain 填入並儲存，再到 DNS 加一筆
+CNAME，`lecture` 指到 `drpwchen.github.io`（後面不接 repo 名稱）。憑證好了之後勾 Enforce HTTPS。
+`site/` 裡不放 `CNAME` 檔：用 Actions 發佈時 GitHub 會忽略它，網域只看 Settings
+（[GitHub 文件](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site)）。
+換網址時，`showcase.json` 的 `site_url` 要一起改並重建，因為 LINE 與 Facebook 的預覽圖需要完整網址。
+
+### 每次發佈前
+
+1. 檢視頁改版時（`scripts/export_web.py` 或 `scripts/layout2/` 有改），示範頁要一起重做：用上面的
+   `tools/build_showcase.py` 重建三份筆記和首頁，和程式放在同一次發佈。
+2. 跑 `python -m pytest -q tests` 和 `python tools/scan_release.py`。
+3. 用手機寬度和桌機寬度各看一次首頁和一份筆記頁。

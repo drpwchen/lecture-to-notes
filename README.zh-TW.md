@@ -20,10 +20,10 @@ LLM 只在最後一步負責寫，而且只能根據前面產生的證據寫。
 
 ## 成果展示
 
-**<https://drpwchen.github.io/lecture-to-notes/>**：三支開放授權的超音波教學影片，用這個工具整理成中文筆記。
+**<https://lecture.drpwchen.com/>**：三支開放授權的超音波教學影片，用這個工具整理成中文筆記。
 點一條筆記或一張截圖，影片就跳到那一秒；英文講解附中文字幕，中英文都搜得到。
 
-[![成果展示：肩部超音波、正中神經、肩痛五步快速掃描](docs/assets/showcase.jpg)](https://drpwchen.github.io/lecture-to-notes/)
+[![成果展示：肩部超音波、正中神經、肩痛五步快速掃描](docs/assets/showcase.jpg)](https://lecture.drpwchen.com/)
 
 怎麼做的、花多久、改了哪些字，都在 [`showcase/`](showcase/README.md)。
 

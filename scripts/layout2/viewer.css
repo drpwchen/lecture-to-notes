@@ -275,6 +275,7 @@ button.row:hover,a.row:hover{background:var(--soft)}
 .home-how{margin:.9rem 0 1.3rem}
 .home-actions{display:flex;flex-wrap:wrap;gap:.7rem}
 .home-actions .btn{min-height:3.4rem}
+.home-notice{margin:.9rem 0 0;color:var(--muted);font-size:.95rem}
 .home-progress{display:flex;align-items:center;gap:.4rem;margin-top:.8rem;color:var(--muted)}
 .home-tabs{margin:2.2rem 0 0}
 .home-tabs[hidden] + .home-grid{margin-top:2.2rem}

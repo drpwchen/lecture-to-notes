@@ -24,6 +24,7 @@ h2{font-size:clamp(1.45rem,2.5vw,1.95rem);margin-bottom:1.4rem}
 section{padding:4.2rem 0 0}
 .hero{padding-top:2.2rem}
 .lead{font-size:clamp(1.08rem,1.7vw,1.28rem);margin:.5rem 0 1.6rem}
+.hero .notice{margin:-1.2rem 0 1.6rem}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:3.1rem;padding:.5rem 1.5rem;border:1px solid var(--accent);border-radius:var(--r);background:var(--accent);color:var(--accent-fg);font-size:1.06rem;font-weight:700;line-height:1.4;text-decoration:none}
 .btn:hover{background:var(--accent2);border-color:var(--accent2);color:var(--bg)}
 .btn.ghost{background:none;border-color:var(--line);color:var(--accent)}
@@ -119,6 +120,7 @@ section{padding:4.2rem 0 0}
   h1 .m{display:inline}
   .hero{padding-top:1.2rem}
   .lead{margin:.3rem 0 1rem}
+  .hero .notice{margin:-.6rem 0 1rem}
   section{padding-top:3.2rem}
   .demo{display:block}
   .screen{margin-inline:-1.1rem;border-radius:0}
