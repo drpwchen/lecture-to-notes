@@ -59,7 +59,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
-from _common import UnsafePathError, contained_path, die_on_unsafe_path, safe_basename  # noqa: E402
+from _common import (UnsafePathError, contained_path, die_on_unsafe_path,  # noqa: E402
+                     safe_basename, say)
 
 VIDEO_EXT = (".mp4", ".mov", ".mkv", ".avi", ".m4v", ".mts", ".m2ts", ".webm")
 
@@ -114,6 +115,34 @@ def load_plan(path):
             raise SystemExit(f"ERROR: seg {a['seg']} and {b['seg']} overlap "
                              f"({fmt_mmss(a['end'])} > {fmt_mmss(b['start'])})")
     return rows
+
+
+def course_title(course):
+    """The folder name — but route_inputs.py's default output folder is always called
+    `_lecture`, which says nothing, so then the name of the material folder."""
+    name = os.path.basename(course)
+    return os.path.basename(os.path.dirname(course)) or name if name == "_lecture" else name
+
+
+def transcript_note(course, has_cues):
+    """The line above a transcript: where its words came from."""
+    if has_cues:
+        return ("> [!info] 語音辨識逐句對照：上行中文翻譯、下行原文；正確用詞以整理稿為準。\n\n")
+    engine = ""
+    try:
+        with open(contained_path(course, "provenance.json"), encoding="utf-8") as fh:
+            engine = str(json.load(fh)["artifacts"]["transcript.json"].get("engine") or "")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        pass
+    if engine.startswith("import:"):
+        src = "逐字稿由外部檔案匯入"
+    elif engine == "groq":
+        src = "Groq 雲端語音辨識"
+    elif engine.startswith("gemini"):
+        src = "Gemini 雲端語音辨識"
+    else:
+        src = "本機 whisper 轉錄"
+    return (f"> [!info] {src}，==未經人工逐字校對==；英文術語有辨識誤差，正確用詞以整理稿為準。\n\n")
 
 
 def pick_video(course, arg):
@@ -231,6 +260,9 @@ def main():
     ap.add_argument("--force", action="store_true", help="overwrite existing outputs")
     ap.add_argument("--export", action="store_true",
                     help="run export_web.py afterwards (needs the L3 files written first)")
+    ap.add_argument("--no-compress", action="store_true",
+                    help="with --export: keep the video stream as it is. Re-encoding takes about as long as "
+                         "the recording on a laptop, and the H.265 it makes does not play on every computer")
     A = ap.parse_args()
     if not re.fullmatch(r"[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*", A.caption_lang):
         ap.error(f"--caption-lang: not a language tag: {A.caption_lang}")
@@ -247,7 +279,7 @@ def main():
     safe_basename(A.hub_slug, what="--hub-slug")
     video = pick_video(course, A.video)
     vbase = bring_into_course(course, os.path.abspath(video))
-    name = A.name or os.path.basename(course)
+    name = A.name or course_title(course)
     os.chdir(course)
 
     cues = load_cues(course)
@@ -299,10 +331,7 @@ def main():
                   f"in {fmt_mmss(r['start'])}–{fmt_mmss(r['end'])}")
         l2 = (f"---\ntags: [lecture/L2]\n---\n\n"
               f"# L2 {r['title_zh']} 逐字稿\n\n"
-              + ("> [!info] 語音辨識逐句對照：上行中文翻譯、下行原文；正確用詞以整理稿為準。\n\n"
-                 if cues else
-                 "> [!info] 本機 whisper 轉錄，==未經人工逐字校對==；"
-                 "英文術語有辨識誤差，正確用詞以整理稿為準。\n\n")
+              + transcript_note(course, bool(cues))
               + "\n".join(bullets) + "\n")
         write_once(contained_path(course, "L2", f"L2_seg{r['seg']:02d}_{r['slug']}.md"),
                    l2, A.force)
@@ -310,7 +339,7 @@ def main():
     table = "\n".join(
         f"| {r['seg']:02d} | {fmt_mmss(r['start'])}–{fmt_mmss(r['end'])} "
         f"| {r['title_zh']} | {r['region']} |" for r in rows)
-    hub = (f"---\ntags: [lecture/hub]\n---\n\n# {name}\n\n"
+    hub = (f"---\ntags: [lecture/hub]\ncourse: {name}\n---\n\n# {name}\n\n"
            + (f"- 日期：{A.date}\n" if A.date else "")
            + f"- 錄影長度：{fmt_mmss(t_end)}\n\n"
            f"| 段 | 時間 | 主題 | 分類 |\n|---|---|---|---|\n{table}\n")
@@ -342,11 +371,17 @@ def main():
                   "with timecodes + one line per segment; series/workshop "
                   "variants -> reference/pipeline.md#web-export)")
     export_cmd = [sys.executable, os.path.join(HERE, "export_web.py"), course]
+    if A.no_compress:
+        export_cmd.append("--no-compress")
     if A.export:
         if missing_l3 and not A.force:
-            raise SystemExit("ERROR: refusing --export with L3 files missing "
-                             "(the viewer would ship without the 整理稿 layer). "
-                             "Write them, or --force to export anyway.")
+            raise SystemExit(say(
+                f"錯誤：還有 {len(missing_l3)} 份整理稿沒寫（上面列的 L3/ 檔案），所以先不產生網頁。\n"
+                "  這一步要由 AI 寫：在 Claude Code 說「照 SKILL.md 把 L3 整理稿寫完，再匯出網頁」。\n"
+                "  只想先看影片配逐字稿，就在同一個指令後面加 --force。",
+                f"ERROR: refusing --export with L3 files missing ({len(missing_l3)}, listed above).\n"
+                "  An AI agent writes them: tell Claude Code \"write the L3 notes as SKILL.md says, "
+                "then export\".\n  To see just the recording with its transcript, add --force."))
         print("\nrunning export_web.py …", flush=True)
         sys.exit(subprocess.run(export_cmd).returncode)
     else:

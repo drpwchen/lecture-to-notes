@@ -441,6 +441,8 @@ def main():
             "timestamp_end": ts_end,
             "time_str": time_str,
             "no_audio": not has_audio,
+            # "even" = a placeholder; Stage E re-places it by the words spoken (page_times.py)
+            "time_basis": ("capture" if rec_start is not None else "even") if has_audio else None,
             # Extra vs the PDF bridge: how this slide's position was decided,
             # and the capture time it was decided from. Kept per slide because
             # a mixed-source deck is exactly where ordering goes wrong.

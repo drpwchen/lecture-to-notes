@@ -4,13 +4,15 @@ Long version of the README's Requirements section: GPU and CPU paths, hosted-ASR
 
 Honest version:
 
-- **Tested on Windows 11** with an NVIDIA RTX 3070 Ti (8 GB). Nothing is
-  Windows-specific by design, but Linux/macOS are untested.
+- **Used on Windows 11** with an NVIDIA RTX 3070 Ti (8 GB), and tested there without a
+  card. macOS and Linux are covered by an automated install and practice run only.
 - **Python 3.12** — not 3.13 or later: `rapidocr-onnxruntime` 1.4.4 declares `<3.13`.
-- **An NVIDIA GPU (8 GB+) is the fast path, not a requirement.** Without one:
+- **An NVIDIA GPU (8 GB+) is the fast path, not a requirement.** On Windows it also needs
+  `pip install -r requirements-nvidia.txt` (CUDA maths library, about 600 MB); without it the
+  processor is used and the script says so. Without a card:
   - **CPU fallback is built in** — transcription drops to int8 on CPU
-    automatically and prints an honest ETA first (a 60-minute lecture takes
-    hours instead of minutes). The OCR triage stage is CPU-friendly already.
+    automatically and prints its progress (with the small model a 60-minute
+    lecture takes roughly 30 to 90 minutes). The OCR triage stage is CPU-friendly already.
   - **A small GPU (2–4 GB) counts as no GPU.** `large-v3`-class models need
     ~4.5 GB; the pre-flight reports `GPU_TOO_SMALL` and lets the CPU path run.
     Make it bearable with a smaller model —
@@ -34,12 +36,13 @@ Honest version:
       are written to `transcript.collapses.json` (and printed) for you to check by
       ear; nothing is thrown away or re-run locally.
   - **A machine with no NVIDIA card and no ollama** (a student laptop) is a supported
-    setup, not a failure mode. It needs one free Groq key:
+    setup, not a failure mode. `route_inputs.py` plans for it by itself; a free Groq key
+    makes transcription faster and better (Mandarin above all) but is optional:
 
     ```bash
     pip install -r requirements.txt        # av is capped below 19 on purpose
     export GROQ_API_KEY=gsk_...            # PowerShell: $env:GROQ_API_KEY = 'gsk_...'
-    python scripts/route_inputs.py my_lecture --no-gpu      # folder with talk.m4a and deck.pdf
+    python scripts/route_inputs.py my_lecture      # folder with talk.m4a and deck.pdf
     ```
 
     That prints every command in order, down to the HTML viewer (which needs `pandoc`);
@@ -48,9 +51,9 @@ Honest version:
 
     `--vlm-engine none` runs no slide-vision model: every slide is recorded as
     not analysed (`skip_reason: vlm_not_run`) and the notes use each slide's OCR
-    or PDF text, so diagrams and charts contribute no description. It is never
-    chosen for you — without it, a machine without ollama
-    stops at Stage D and names the options. If the recording covers only part of
+    or PDF text, so diagrams and charts contribute no description. `route_inputs.py`
+    puts it in the plan where there is no card or no ollama; Stage D itself never
+    chooses it, and stops with the options instead. If the recording covers only part of
     the deck, build the slides with `build_slides_from_pdf.py <out_dir> --audio FILE
     --slides-covered 1-6` so the other pages are not given invented timestamps.
   - **Offload transcription to Gemini** — `scripts/asr_gemini_primary.py`

@@ -1,0 +1,5 @@
+# Only for a Windows or Linux computer with an NVIDIA card: the CUDA 12 maths library
+# faster-whisper needs to use it (about 600 MB). Everything else runs without this.
+#
+#     pip install -r requirements-nvidia.txt
+nvidia-cublas-cu12

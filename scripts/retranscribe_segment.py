@@ -49,7 +49,7 @@ import sys
 import tempfile
 import time
 
-from _common import (atomic_write_json, contained_path, gpu_lease_ctx, load_config,
+from _common import (cuda_status, default_model, atomic_write_json, contained_path, gpu_lease_ctx, load_config,
                      resolve_model, setup_nvidia_path, write_transcript_lines)
 
 try:
@@ -479,7 +479,8 @@ def resolve_model_ref(explicit, out_dir, cfg):
                   .get("whisper_model") or meta.get("whisper_model"))
         if parent:
             return resolve_model(parent, cfg), f"metadata.json ({parent})"
-    return resolve_model(DEFAULT_MODEL_ALIAS, cfg), f"default ({DEFAULT_MODEL_ALIAS})"
+    name = default_model(cfg, on_gpu=cuda_status()[0])
+    return resolve_model(name, cfg), f"default ({name})"
 
 
 def main():

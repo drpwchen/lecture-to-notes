@@ -341,6 +341,11 @@ it was invisible: grounding scores stayed plausible, they were just anchored to
 the neighbouring slide's narration. Fixed in the extractor; the lesson is that a
 systematic offset does not look like a bug in aggregate statistics.
 
+**Second half, 2026-12.** The first frame is at t=0, but every later one was still
+off: the `fps` filter's default `round=near` hands out the picture from half an interval
+later, so at 15 s the frame labelled 0:45 showed the screen at 0:52. `round=up` fixes it.
+Found by comparing single frames with the video, not from any statistic.
+
 ## OCR engine benchmark — Surya chosen {#ocr-benchmark}
 
 **2026-05-22, 28 fixtures × 3 runs, single consumer GPU.**

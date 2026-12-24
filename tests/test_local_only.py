@@ -192,7 +192,9 @@ class UnreadableConfig(unittest.TestCase):
 class Inventory(unittest.TestCase):
     """The list of scripts that can send something out. A new one fails here until its
     guard and a test above exist."""
-    KNOWN = {"vlm_signals.py", "groq_asr.py", "gemini_asr.py"}
+    # _common.py asks the ollama on 127.0.0.1 which models it has; _update_check.py fetches
+    # the latest version number. Neither sends anything of the user's.
+    KNOWN = {"vlm_signals.py", "groq_asr.py", "gemini_asr.py", "_common.py", "_update_check.py"}
     SENDS = re.compile(r"requests\.(post|put|get|request|Session)|urlopen\(|http\.client|httpx|"
                        r"aiohttp|import socket|import (anthropic|openai)|"
                        r"google\.genai|bin/agy|\bcurl\b|smtplib|ftplib|paramiko")

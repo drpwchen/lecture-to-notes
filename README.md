@@ -32,6 +32,97 @@ languages.
 
 How they were made, how long each stage took and every corrected word: [`showcase/`](showcase/README.md).
 
+## First time here (no programming needed)
+
+About 30 minutes, most of it waiting for downloads.
+
+| Before you start | |
+|---|---|
+| Downloads | Programs and packages up to 1 GB, plus a speech model: 0.5 GB (3.1 GB with an NVIDIA card). Once only. Keep 5 GB of disk free |
+| Cost | The tool is free. An AI writes the notes; these steps use [Claude Code](https://claude.com/claude-code), which needs a paid Claude plan |
+| Time per hour of lecture | With an NVIDIA card: minutes. Without one (most laptops, every Mac): about 30 to 90 minutes, or minutes with Groq. Writing the notes comes on top |
+| What leaves your computer | The recording stays. Writing the notes sends **the transcript and slides to Claude**, so do not use recordings with patient information |
+
+**1. Install four programs.**
+
+Windows: open PowerShell from the Start menu and run these one at a time. Then **close the window and open a new
+one**, or it will not find them.
+
+```powershell
+winget install Python.Python.3.12
+winget install Git.Git
+winget install Gyan.FFmpeg
+winget install JohnMacFarlane.Pandoc
+```
+
+Mac with an Apple chip (M1 or later, macOS 15 or later): open Terminal, install [Homebrew](https://brew.sh) if you do not
+have it (run the "Next steps" lines it prints), then `brew install python@3.12 git ffmpeg pandoc`.
+
+Mac with an Intel chip, or macOS 14 and older: Homebrew stopped shipping ready-made Intel packages in September 2026 and
+would compile for hours. Use MacPorts: run `xcode-select --install`, install the
+[MacPorts package](https://www.macports.org/install.php) for your macOS version, open a new Terminal, then
+`sudo port install python312 ffmpeg pandoc`.
+
+**2. Get the tool.** The last line checks your computer; follow any `[!!]` line it prints, until it says "Ready".
+
+```powershell
+# Windows
+cd ~
+git clone https://github.com/drpwchen/lecture-to-notes
+cd lecture-to-notes
+py -3.12 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt -r requirements-optional.txt
+.venv\Scripts\python scripts/check_setup.py
+```
+
+```bash
+# Mac / Linux
+cd ~
+git clone https://github.com/drpwchen/lecture-to-notes
+cd lecture-to-notes
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt -r requirements-optional.txt
+.venv/bin/python scripts/check_setup.py
+```
+
+**3. Practise with the clip that comes with it** (91 seconds). In the same window type `claude`, then paste:
+
+> Read SKILL.md and turn the lecture in examples/first-run into the notes page. The speaker uses English; the recording has no patient information. Run scripts/check_setup.py and scripts/route_inputs.py first and follow the printed order. Check the notes against the slides, then tell me where the page is.
+
+Allow the commands it asks to run. The result is `examples/first-run/_lecture/影片筆記整合.html`: open it, click a
+note, and the video jumps to that second.
+
+**4. Your own lecture.** Put everything from one talk into one folder (video, audio, PDF handout, slide photos; save
+PowerPoint as PDF first), and use the same text with your folder and language. **With the wrong language the transcript is
+useless.** To see the plan first, or run the steps yourself:
+`.venv\Scripts\python scripts/route_inputs.py "your folder"`. It prints the commands and runs nothing.
+
+**Mandarin without an NVIDIA card:** the small model makes many mistakes. If there is no patient information in it, use
+Groq: get a free key at <https://console.groq.com/keys> and set it in the same window *before* starting Claude Code
+(`$env:GROQ_API_KEY = "…"`, on a Mac `export GROQ_API_KEY=…`); the audio is uploaded. Otherwise ask for
+`--model medium` (1.5 GB, about three times slower).
+
+| If you see | Do this |
+|---|---|
+| `winget`, `git`, `py` or `ffmpeg` not found | Close the window and open a new one; then repeat that line of step 1 |
+| `No matching distribution found for rapidocr-onnxruntime` | Not Python 3.12. Delete the `.venv` folder and redo step 2 |
+| A package is missing | Start the command with `.venv\Scripts\python` (Mac: `.venv/bin/python`) |
+| The model download fails | Hospital networks often block it. Try a phone hotspot; it resumes |
+| Anything else | Run `check_setup.py` and paste its output to Claude |
+
+## What leaves your computer
+
+| What | When | Where it goes | Default |
+|---|---|---|---|
+| Audio, plus the text of `--initial-prompt` / `--initial-prompt-file` if you give one | `transcribe_video.py --engine groq` / `groq_asr.py` | Groq | off |
+| Audio | `gemini_asr.py` / `asr_gemini_primary.py` | Google | off |
+| Slide images | Stage D with `OLLAMA_URL` set to another host, or one of ollama's hosted `-cloud` models | that server / ollama | off: ollama on this machine, or no model with `--vlm-engine none` |
+| Transcript, slide text, any slide image it opens | Stage F, writing the note | the LLM your agent runs on | **yes**, unless that LLM is local |
+
+`LECTURE_LOCAL_ONLY=1` (or `privacy.local_only: true` in `config.yaml`) makes the first three stop before
+anything is sent. It cannot stop Stage F, which is your agent, not a script here. No stage falls back from local
+to cloud by itself. Installing packages and downloading models uses the network but sends none of your material.
+
 ## Why this exists
 
 Rehabilitation-medicine courses are notoriously hard to take notes on. Manual
@@ -47,71 +138,23 @@ you actually want to know is *how the maneuver is performed* — and that only
 lives in motion. So the summary is for studying, the transcript is for
 verifying, and the video is one click away from both.
 
-## Requirements
-
-- **Tested on Windows 11** with an NVIDIA RTX 3070 Ti (8 GB). Linux and macOS are untested.
-- **Python 3.12** (not 3.13+: the OCR package `rapidocr-onnxruntime` does not support it) and **`ffmpeg` / `ffprobe` on PATH** (not optional).
-- **An NVIDIA GPU (8 GB+) is the fast path, not a requirement.** Without one, transcription falls back to CPU
-  automatically and prints an ETA first; a 60-minute lecture then takes hours instead of minutes. With a free
-  Groq key, `--engine groq` transcribes in the cloud instead, and `--vlm-engine none` skips the slide-vision
-  model when you have no ollama. `python scripts/route_inputs.py <folder> --no-gpu` prints the whole command
-  list for such a machine ([details](docs/requirements.md)).
-- **Optional:** [ollama](https://ollama.com) with `minicpm-v:8b` (Stage D slide semantics), a separate venv with
-  [Surya](https://github.com/VikParuchuri/surya) for OCR.
-- **`pandoc`** is needed for the HTML viewer and PDF export; the stages before that run without it.
-- **Cost:** with the defaults, Stages 0–E run locally and cost nothing beyond electricity. The final note-writing
-  step (Stage F) uses an LLM through your own agent or API. Hosted ASR (Groq, Gemini) is opt-in and billed to your key.
-
-Small GPUs, hosted-ASR offload, importing an external transcript and Apple Silicon: see
-[docs/requirements.md](docs/requirements.md).
-
-## What leaves your computer
-
-| What | When | Where it goes | Default |
-|---|---|---|---|
-| Audio, plus the text of `--initial-prompt` / `--initial-prompt-file` if you give one | `transcribe_video.py --engine groq` / `groq_asr.py` | Groq | off |
-| Audio | `gemini_asr.py` / `asr_gemini_primary.py` | Google | off |
-| Slide images | Stage D with `OLLAMA_URL` set to another host, or one of ollama's hosted `-cloud` models | that server / ollama | off: ollama on this machine, or no model with `--vlm-engine none` |
-| Transcript, slide text, any slide image it opens | Stage F, writing the note | the LLM your agent runs on | **yes**, unless that LLM is local |
-
-`LECTURE_LOCAL_ONLY=1` (or `privacy.local_only: true` in `config.yaml`) makes the first three stop before
-anything is sent. It cannot stop Stage F, which is your agent, not a script here. No stage falls back from local
-to cloud by itself. Installing packages and downloading models uses the network but sends none of your material.
-
-## Quickstart
+## If you live in a terminal
 
 ```bash
-git clone https://github.com/drpwchen/lecture-to-notes
-cd lecture-to-notes
-
-pip install -r requirements.txt
-pip install -r requirements-optional.txt     # recommended
-cp config.example.yaml config.yaml           # every value is blank/optional by default
-
-ollama pull minicpm-v:8b                     # optional, Stage D
-
-# Put your material in one folder, then ask what to run:
-python scripts/route_inputs.py /path/to/material_folder
+python scripts/route_inputs.py /path/to/material_folder     # plan only; --why adds the reason for each step
 ```
 
-`route_inputs.py` is the front door. It classifies the folder, prints the ordered
-commands for the right path, and lists the questions a human has to answer
-first. **It is plan-only** — it never runs anything and never writes a file.
-For agents and workflow engines, `--json` gives each step as an argv list (no
-shell parsing) with `network`, `gpu`, `reads`/`writes` and the `<LANG>`-style
-`placeholders` a human must fill before the step is `runnable`.
+`route_inputs.py` is the front door. It classifies the folder, looks at this computer and prints the ordered commands:
+without a usable NVIDIA card it plans the processor (or Groq when `GROQ_API_KEY` is set) and no slide-vision model.
+`--gpu`, `--no-gpu` and `--asr groq|cpu` override that. **It never runs anything and never writes a file.** For agents
+and workflow engines, `--json` gives each step as an argv list (no shell parsing) with `network`, `gpu`,
+`reads`/`writes` and the `<LANG>`-style `placeholders` a human must fill before the step is `runnable`.
 
-Then run the printed commands. The first one is transcription, and it will not
-start without `--lang`:
+A `config.yaml` is optional: copy `config.example.yaml` when you want to change a default. With a card you can add
+[ollama](https://ollama.com) and `ollama pull minicpm-v:8b` for local slide semantics.
 
-```bash
-python scripts/transcribe_video.py "lecture.mp4" \
-    --output-dir "$OUT_DIR" --lang <zh|en|bilingual|auto>
-```
-
-That is deliberate. There is no default language, because guessing wrong makes
-Whisper hallucinate fluent Chinese out of accented English and the transcript is
-unusable in a way that is not obvious until you read it.
+There is no default language on purpose: guessing wrong makes Whisper hallucinate fluent Chinese out of accented
+English, and the transcript is unusable in a way that is not obvious until you read it.
 
 > 🧋 Saved you some time? [Buy me a drink](https://drpwchen.com/en/support/).
 
@@ -185,7 +228,7 @@ on the same volume — and rewrites `manifest.json` to match, keeping a `.bak`; 
   where you stopped. Each segment ends with a button to the next, the title opens the
   segment list, and a figures-only view is there for revising.
 - **Offline and shareable**: one `.html` plus one support folder (browser-ready
-  clips, friendly-named slides, markdown + PDF copies). No server, no build
+  clips, friendly-named slides, markdown copies). No server, no build
   step for the reader — send the folder, they double-click the page.
   `--compress` produces a smaller H.264 set for handing around.
 - **Notes are data, not markup**: transcript, slide OCR and synthesis text is
@@ -226,10 +269,10 @@ format**, so everything also lands in your note vault:
 - The viewer's support folder contains a `markdown/` copy of every transcript
   and summary, wikilink-rewritten so the folder itself **opens directly as an
   Obsidian vault** — same content as the webpage, readable and searchable in
-  your normal note workflow, plus PDF copies for people who want neither.
+  your normal note workflow.
 
-So you get three durable forms of the same lecture: the synced webpage for
-studying, markdown for your knowledge base, PDF for handing to anyone.
+So you get two durable forms of the same lecture: the synced webpage for
+studying, markdown for your knowledge base.
 
 ## Make your lectures searchable (optional)
 
@@ -340,10 +383,41 @@ and `audit_note.py` mechanically checks it. [`docs/stage-f-contract.md`](docs/st
 is that contract without any provider in it: inputs, the output files and their
 keys, and which script checks what afterwards.
 
+## Requirements
+
+- **Used on Windows 11** with an NVIDIA RTX 3070 Ti (8 GB), and tested there without a card. macOS (Apple and Intel)
+  and Linux are covered by an automated install and practice run only.
+- **Python 3.12** (not 3.13+: the OCR package `rapidocr-onnxruntime` does not support it) and **`ffmpeg` / `ffprobe` on PATH** (not optional).
+- **An NVIDIA GPU (8 GB+) is the fast path, not a requirement.** On Windows it also needs
+  `pip install -r requirements-nvidia.txt` (CUDA maths library, about 600 MB). Without a usable card, transcription runs on
+  the processor with a small model and shows its progress; a 60-minute lecture takes roughly 30 to 90 minutes. With a free
+  Groq key, `--engine groq` transcribes in the cloud instead, and `--vlm-engine none` skips the slide-vision
+  model when you have no ollama. `python scripts/route_inputs.py <folder>` prints the whole command
+  list for such a machine ([details](docs/requirements.md)).
+- **Optional:** [ollama](https://ollama.com) with `minicpm-v:8b` (Stage D slide semantics), a separate venv with
+  [Surya](https://github.com/VikParuchuri/surya) for OCR.
+- **`pandoc`** is needed for the HTML viewer and PDF export; the stages before that run without it.
+- **Cost:** with the defaults, Stages 0–E run locally and cost nothing beyond electricity. The final note-writing
+  step (Stage F) uses an LLM through your own agent or API. Hosted ASR (Groq, Gemini) is opt-in and billed to your key.
+
+Small GPUs, hosted-ASR offload, importing an external transcript and Apple Silicon: see
+[docs/requirements.md](docs/requirements.md).
+
+## Updating
+
+When a newer release is on GitHub, `route_inputs.py` and `transcribe_video.py` end with one line saying so. They ask
+GitHub for the version number at most once a day and send nothing of yours; `LTN_UPDATE_CHECK=0` turns it off.
+
+To update, tell your AI agent **"update lecture-to-notes"**. It should run `git pull` in this folder, reinstall
+`requirements.txt` and `requirements-optional.txt` with the Python in `.venv`, and tell you from
+[`CHANGELOG.md`](CHANGELOG.md) what changed.
+
 ## Limitations
 
-- Only tested on Windows 11 with one 8 GB NVIDIA card; Linux, macOS and Apple Silicon are untested.
-- Without a GPU, transcription runs but is slow (hours per lecture).
+- Used day to day on Windows 11 only; macOS and Linux have automated tests, not users yet.
+- Without a GPU the small speech model makes many mistakes on Mandarin (see [First time here](#first-time-here-no-programming-needed)).
+- With audio plus a PDF and no video, page times are estimated from the words spoken. A speaker who jumps around, or never
+  says what is on the page, makes them wrong; add the video if you have it.
 - On an 8 GB card, GPU stages must run one at a time (Whisper and the VLM cannot overlap).
 - The transcript is never auto-corrected; suspect tokens are only flagged, so names and numbers still need a human check.
 - Hosted ASR (Groq, Gemini) is for non-confidential recordings only: the audio

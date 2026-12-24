@@ -3,6 +3,62 @@
 All notable changes to this project are documented here. This project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.15.0] — 2026-12-24 — A first run that works on the computer you have
+
+Walked through as someone who has never written code, on a clean install without a graphics
+card, and with four openly licensed lectures checked slide by slide against the video.
+
+### Fixed: runs that stopped or misled
+
+- **Transcription works without naming a model.** The default was the author's own local
+  model, which nobody else has, so the first run ended in an error. The script now picks one
+  the computer can download and run: `large-v3` on a card with 5.5 GB or more, `small` on the processor.
+- **An NVIDIA card without its CUDA maths library no longer ends in "0 segments, wrong
+  `--lang`?".** It is detected first, the processor is used, and the fix is printed
+  (`pip install -r requirements-nvidia.txt`, new).
+- **Figures of video lectures were about 7 seconds off.** Each picture came from half a
+  sampling interval after its time code.
+- **Different slides of one template were merged and lost**, 7 of 24 in one lecture. Two
+  slides whose texts disagree are now never merged, merges are listed, and the kept picture is the
+  finished build rather than a half-revealed one.
+- **Slides shown for less than 15 seconds were missed.** The video is now looked at every 5
+  seconds; continuous motion is thinned back to one picture per 15 seconds.
+- **PDF pages are placed by the words spoken** instead of evenly over the recording
+  (`page_times.py`). On three lectures the right page is up 61 to 76 % of the time, before
+  16 to 44 %. It is an estimate and is marked as one (`time_basis`).
+- **Exporting a copied lecture folder changed the original** folder's page and recording.
+- **Words that appear only on a slide can be searched** in the page of a single talk.
+- A transcript that stops early is reported; a decoder failure is no longer blamed on the
+  language; the page is titled after the material folder, not `_lecture`; the line above the
+  transcript names the engine that was really used; captured output is UTF-8 on Windows.
+
+### Added
+
+- **`scripts/check_setup.py`** says whether this computer is ready and prints the install
+  command for each missing piece.
+- **`route_inputs.py` plans for the computer it runs on**: no usable card means the processor
+  (Groq when a key is set) and no slide-vision model, without any flag. It is written for a
+  person now, in Chinese or English after the system language: how long it takes, what leaves the
+  computer, and the text to paste into Claude Code. `--why` shows the old reasons;
+  `--gpu`, `--asr groq|cpu` override.
+- **A practice clip** in `examples/first-run/` (91 s, CC BY) and `tools/first_run.py`, which
+  walks it to a finished page. CI does this on Windows, macOS (Apple and Intel) and Linux.
+- **Update notice**: one line when GitHub has a newer release. At most one anonymous request
+  a day, `LTN_UPDATE_CHECK=0` turns it off.
+- `build_single_talk_web.py --export --no-compress` keeps the video as it is; the plan uses it
+  on computers without a card, where re-encoding took as long as the lecture.
+- Error messages for a missing key, package, program or model say what to do next.
+
+### Changed
+
+- Both READMEs start with a step-by-step first run for Windows and Mac: download sizes,
+  waiting times, cost, and what leaves the computer. Intel Macs use MacPorts, because Homebrew stopped
+  shipping ready-made Intel packages in September 2026.
+- `extract_slides.py --interval` defaults to 5 (was 15).
+
+中文摘要：沒寫過程式的人照 README 就能從安裝走到成品。修掉會讓第一次執行直接失敗的預設模型、影片截圖慢 7 秒、
+同版型投影片被誤刪、PDF 頁面時間平均分配等問題；新增環境檢查、練習影片、依電腦自動選路線的計畫與更新提示。
+
 ## [0.14.0] — 2026-12-24 — Publish a page: online player, bilingual captions, a gallery of real output
 
 Made while turning three openly licensed ultrasound videos into the example pages in

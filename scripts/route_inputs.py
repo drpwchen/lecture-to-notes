@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """Look at a folder of dropped lecture material and print the pipeline to run.
 
-    python route_inputs.py <dir> [--recursive] [--json] [--out-dir DIR] [--no-gpu]
+    python route_inputs.py <dir> [--recursive] [--json] [--why] [--out-dir DIR]
+                           [--no-gpu | --gpu] [--asr groq|cpu]
 
 The skill has three entry paths (video / PDF deck / loose slide images) and the
 combinations are where material gets dropped: an audio recording plus a folder
@@ -22,9 +23,11 @@ Two things are deliberately NOT defaulted:
     checks them, because filename order and mtime have both silently dropped
     and reordered material before.
 
-`--no-gpu` prints the plan for a computer without an NVIDIA card: transcription goes
-to Groq (audio leaves the machine; needs a free GROQ_API_KEY) and slide vision is
-switched off (`--vlm-engine none`), so neither a model nor ollama is needed. In
+The plan fits the computer it is printed on. Without a usable NVIDIA card (or with
+`--no-gpu`) slide vision is switched off (`--vlm-engine none`) and transcription runs on
+the processor with the small model; nothing is uploaded. With a GROQ_API_KEY set, or
+`--asr groq`, that computer's transcription goes to Groq instead (the audio leaves the
+machine). `--gpu` prints the graphics-card plan regardless. In
 local-only mode (LECTURE_LOCAL_ONLY / config privacy.local_only) no printed command
 sends anything out: transcription stays on the CPU, slide vision stays on local ollama (or off, with
 `--no-gpu`).
@@ -49,15 +52,18 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
-from _common import local_only  # noqa: E402
+from _common import (SKILL_DIR, cpu_minutes, cuda_status, gpu_total_mb, local_only,  # noqa: E402
+                     media_duration, ollama_ready, python_cmd, say)
 
-VIDEO_EXT = (".mp4", ".mov", ".mkv", ".avi", ".m4v", ".mts")
-AUDIO_EXT = (".m4a", ".mp3", ".wav", ".flac", ".aac", ".ogg")
+VIDEO_EXT = (".mp4", ".mov", ".mkv", ".avi", ".m4v", ".mts", ".m2ts", ".webm", ".wmv", ".3gp")
+AUDIO_EXT = (".m4a", ".mp3", ".wav", ".flac", ".aac", ".ogg", ".opus", ".wma", ".amr")
 PDF_EXT = (".pdf",)
 IMAGE_EXT = (".jpg", ".jpeg", ".png", ".heic", ".heif", ".tif", ".tiff")
 # Formats with no extraction path of their own: converting them is a separate
 # decision (and a separate tool), not something this router should invent.
 CONVERT_FIRST_EXT = (".pptx", ".ppt", ".docx", ".doc", ".key", ".odp")
+
+OUT_NAME = "_lecture"       # default output folder, inside the material folder
 
 # Below this, loose images read as incidental photos rather than a slide deck.
 DECK_MIN_IMAGES = 3
@@ -70,7 +76,8 @@ def classify(d, recursive=False):
                "convert_first": [], "other": []}
     if recursive:
         walked = []
-        for root, _dirs, files in os.walk(d):
+        for root, dirs, files in os.walk(d):
+            dirs[:] = [x for x in dirs if x != OUT_NAME]    # an earlier run's own output
             walked += [os.path.join(root, f) for f in files]
         paths = sorted(walked)
     else:
@@ -80,6 +87,9 @@ def classify(d, recursive=False):
                        for e in os.scandir(d) if e.is_file())
     for p in paths:
         ext = os.path.splitext(p)[1].lower()
+        if (os.path.basename(p) in ("audio.wav", "groq_audio.mp3")
+                and os.path.isfile(os.path.join(os.path.dirname(p), "metadata.json"))):
+            continue        # left behind by a transcription that was run in this folder
         if ext in VIDEO_EXT:
             buckets["video"].append(p)
         elif ext in AUDIO_EXT:
@@ -97,7 +107,7 @@ def classify(d, recursive=False):
 
 def _q(p):
     """Quote a path for a copy-pastable command."""
-    return f'"{p}"' if (" " in p or "(" in p) else p
+    return f'"{p}"' if re.search(r"[\s()&;,'\[\]{}]", p) else p
 
 
 # `<LANG>`, `<SECONDS>`, `<REC_NAME>`: values only a human can supply.
@@ -115,13 +125,15 @@ def _cmd(argv):
     return " ".join([argv[0]] + [_q(a) for a in argv[1:]])
 
 
-def build_plan(buckets, in_dir, out_dir, no_gpu=False):
+def build_plan(buckets, in_dir, out_dir, no_gpu=False, asr=None, vlm=None):
     """-> {"inputs": {...}, "questions": [...], "steps": [...], "warnings": [...]}
 
     Each step is {"n", "what", "why", "cmd"|None} plus the structured fields
     described in the module docstring (argv, program, script, args, network,
     gpu, reads, writes, placeholders, runnable). `cmd` is a string with real
     paths already substituted and quoted; `argv` is the same command unquoted.
+    ``asr`` ("groq" / "cpu") picks how a computer without a card transcribes;
+    ``vlm="none"`` switches slide vision off on one that has a card but no ollama.
     """
     video, audio = buckets["video"], buckets["audio"]
     pdf, images = buckets["pdf"], buckets["image"]
@@ -187,15 +199,17 @@ def build_plan(buckets, in_dir, out_dir, no_gpu=False):
     if speech_files:
         # Extra flags for a machine without an NVIDIA card.
         asr_flags = ([] if not no_gpu
-                     else ["--device", "cpu", "--model", "small"] if stay_local
+                     else ["--device", "cpu", "--model", "small"] if stay_local or asr == "cpu"
                      else ["--engine", "groq"])
         use_groq = "groq" in asr_flags
         if use_groq:
             warnings.append(
-                "--no-gpu: transcription uploads the audio to Groq. Set GROQ_API_KEY "
-                "first (free key: https://console.groq.com/keys). ==Never do this with a "
-                "recording that contains patient information== — set LECTURE_LOCAL_ONLY=1 "
-                "and re-run this router for a plan that stays on this computer.")
+                say("轉錄會把錄音上傳到 Groq，要先設定 GROQ_API_KEY（免費申請：https://console.groq.com/keys ）。"
+                    "==錄音裡有病人資料就不能上傳==：加上 --asr cpu 重跑這個計畫，就會留在這台電腦。",
+                    "transcription uploads the audio to Groq. Set GROQ_API_KEY "
+                    "first (free key: https://console.groq.com/keys). ==Never do this with a "
+                    "recording that contains patient information== — re-run this router with "
+                    "--asr cpu (or LECTURE_LOCAL_ONLY=1) for a plan that stays on this computer."))
         if not no_gpu:
             add("GPU pre-flight",
                 "Whisper needs ~5-6 GB free VRAM; running it against a loaded model "
@@ -204,8 +218,9 @@ def build_plan(buckets, in_dir, out_dir, no_gpu=False):
                 f'--out-dir {_q(out_dir)} --min-free-mb 6000',
                 argv=_py("gpu_check.py", "--out-dir", out_dir, "--min-free-mb", 6000),
                 writes=[out_dir])
-            warnings.append("No NVIDIA graphics card in this computer? Re-run this router "
-                            "with --no-gpu; the commands above would stop or crawl.")
+            warnings.append(say(
+                "這是用 NVIDIA 顯示卡的計畫。顯示卡跑不動的話，加上 --no-gpu 重跑這個計畫。",
+                "This plan uses the NVIDIA card. If it does not cope, re-run this router with --no-gpu."))
         multi = len(speech_files) > 1
         for f in speech_files:
             # One ASR dir per source when there are several: they all write
@@ -238,14 +253,6 @@ def build_plan(buckets, in_dir, out_dir, no_gpu=False):
                                 os.path.splitext(os.path.basename(first_speech))[0])
                    if multi else out_dir)
         ground_dir = asr_dir
-        add("flag ASR suspects",
-            "flags garbled terms for synthesis to verify. ==Never auto-corrects== "
-            "— a confident wrong term is worse than a visible garble."
-            + (" Run once per ASR dir." if multi else ""),
-            f'python {_q(os.path.join(scripts, "flag_asr_suspects.py"))} '
-            f'--dir {_q(asr_dir)}',
-            argv=_py("flag_asr_suspects.py", "--dir", asr_dir),
-            reads=[asr_dir], writes=[asr_dir])
         if multi:
             add("measure the real offsets between the sources",
                 "the capture times from step 0 are hypotheses; this is the "
@@ -336,15 +343,16 @@ def build_plan(buckets, in_dir, out_dir, no_gpu=False):
         slide_route = None
         if speech_files:
             warnings.append(
-                "No slides of any kind — this becomes a transcript-only note. "
-                "If the user has a deck (PDF or photos), get it before "
-                "synthesising: a transcript-only note loses every figure.")
+                say("沒有投影片，筆記裡不會有圖。手上有講義 PDF 或投影片照片的話，先放進同一個資料夾再重跑。",
+                    "No slides of any kind — this becomes a transcript-only note. "
+                    "If the user has a deck (PDF or photos), get it before "
+                    "synthesising: a transcript-only note loses every figure."))
 
     if slide_route:
-        vlm = "none" if no_gpu else "local" if stay_local else None
+        vlm = "none" if no_gpu or vlm == "none" else "local" if stay_local else None
         v_argv = _py("vlm_signals.py", out_dir, *(["--vlm-engine", vlm] if vlm else []))
         add("VLM signals (Stage D)",
-            {"none": "--no-gpu: no slide-vision model is run; the notes use the slides' "
+            {"none": "no slide-vision model is run; the notes use the slides' "
                      "own text (PDF / OCR). The step still has to run: the next ones read "
                      "its output.",
              "local": "semantic signals per canonical slide, by ollama on this machine "
@@ -364,7 +372,7 @@ def build_plan(buckets, in_dir, out_dir, no_gpu=False):
             "Stage E and the web viewer read transcript.json from the lecture dir "
             "itself. Decide which source is the note's timeline (the one whose clock "
             "the slides are aligned to) and put its transcript there.",
-            f'copy {_q(os.path.join(ground_dir, "transcript.json"))} '
+            f'{"copy" if os.name == "nt" else "cp"} {_q(os.path.join(ground_dir, "transcript.json"))} '
             f'{_q(os.path.join(out_dir, "transcript.json"))}'
             '   # <- swap in whichever ASR dir is the timeline',
             reads=[os.path.join(ground_dir, "transcript.json")],
@@ -376,11 +384,20 @@ def build_plan(buckets, in_dir, out_dir, no_gpu=False):
                 f'python {_q(os.path.join(scripts, "ground_slides.py"))} '
                 f'{_q(out_dir)}',
                 argv=_py("ground_slides.py", out_dir), reads=[out_dir], writes=[out_dir])
+    if speech_files:
+        # After Stage E on purpose: the hints come from the words on the slides, and
+        # before it the list said "glossary: NONE".
+        f_argv = _py("flag_asr_suspects.py", "--dir", out_dir)
+        add("flag ASR suspects",
+            "flags garbled terms for synthesis to verify. ==Never auto-corrects== "
+            "— a confident wrong term is worse than a visible garble.",
+            _cmd(f_argv), argv=f_argv, reads=[out_dir], writes=[out_dir])
 
     # --- Synthesis + HTML viewer --------------------------------------
     plan_json = os.path.join(out_dir, "seg_plan.json")
     w_argv = _py("build_single_talk_web.py", out_dir, "--plan", plan_json, "--video",
                  speech_files[0] if len(speech_files) == 1 else "<TIMELINE_RECORDING>",
+                 "--name", os.path.basename(in_dir.rstrip("/\\")) or "lecture",
                  ) if speech_files else None
     w_reads = [out_dir] + (speech_files if len(speech_files) == 1 else [])
     if speech_files:
@@ -402,22 +419,25 @@ def build_plan(buckets, in_dir, out_dir, no_gpu=False):
                if speech_files else ""), None,
             reads=[out_dir], network=None)   # whichever LLM the agent uses
     if speech_files:
+        # no card = usually a laptop: no hour-long re-encode, no H.265 it may not play
+        e_flags = ["--export"] + (["--no-compress"] if no_gpu else [])
         add("web viewer export (default whenever there is a recording)",
             "single talks get the synced HTML viewer too, not just workshops; an "
             "audio-only recording works the same way. It refuses while an L3 file is "
             "missing. Needs pandoc."
             + (" Compression default is H.265 CRF 24 (self-use); --codec h264 when "
                "sharing to machines you can't verify." if video else ""),
-            _cmd(w_argv + ["--export"]), argv=w_argv + ["--export"],
+            _cmd(w_argv + e_flags), argv=w_argv + e_flags,
             reads=w_reads, writes=[out_dir])
 
     # --- Things this router refuses to guess about ---------------------
     for p in buckets["convert_first"]:
         warnings.append(
-            f"{os.path.basename(p)}: convert to PDF first (export from "
-            "PowerPoint/Word), then re-run this router — there is no conversion "
-            "step in this pipeline and adding one silently would be a guess "
-            "about fonts and layout.")
+            say(f"{os.path.basename(p)}：先用 PowerPoint／Word／Keynote 開啟，另存成 PDF 放回同一個資料夾，再重跑這個計畫。",
+                f"{os.path.basename(p)}: convert to PDF first (export from "
+                "PowerPoint/Word), then re-run this router — there is no conversion "
+                "step in this pipeline and adding one silently would be a guess "
+                "about fonts and layout."))
     if images and not deck_images:
         warnings.append(
             f"{len(images)} image(s) present but fewer than {DECK_MIN_IMAGES} — "
@@ -442,32 +462,130 @@ def build_plan(buckets, in_dir, out_dir, no_gpu=False):
     }
 
 
-def print_plan(plan):
-    print(f"material: {plan['input_dir']}")
+# What each step does, for a reader who has never seen the pipeline. Keyed by the start of
+# the step's `what`; `why` stays the maintainer's reason (--why, --json).
+PLAIN = [
+    ("capture-time alignment", "讀出每個檔案的拍攝時間，排出先後", "read when each file was captured"),
+    ("GPU pre-flight", "確認顯示卡有空", "check that the graphics card is free"),
+    ("transcribe ", "把聲音變成逐字稿", "turn the speech into a transcript"),
+    ("measure the real offsets", "用聲音比對各個錄音差幾秒", "measure how far apart the recordings are"),
+    ("extract PDF", "取出 PDF 每一頁的文字和圖", "take the text and picture of every PDF page"),
+    ("build slides from the PDF", "把 PDF 頁面排進錄音的時間", "place the PDF pages along the recording"),
+    ("build slides from", "把投影片照片照拍攝順序排好", "put the slide photos in order"),
+    ("extract frames", "從影片裡抓出每一張投影片或畫面", "take the slides or pictures out of the video"),
+    ("quick OCR", "讀出畫面上的字", "read the text on them"),
+    ("semantic dedup", "同一張投影片只留一張", "keep one picture per slide"),
+    ("VLM signals", "記錄每張投影片的類型", "note what kind of slide each one is"),
+    ("pick the timeline", "選一個錄音當時間軸", "choose the recording that sets the clock"),
+    ("transcript grounding", "把投影片對到講它的那段話", "tie each slide to the words spoken over it"),
+    ("flag ASR", "列出可能聽錯的字，不會自動改", "list words that may be misheard; nothing is changed"),
+    ("segment plan", "把課分成幾段", "divide the talk into segments"),
+    ("assemble the web viewer", "照分段切好逐字稿，列出要寫的筆記", "cut the transcript by segment and list the notes to write"),
+    ("Stage F", "寫每一段的筆記和全場總整理", "write the notes and the overview"),
+    ("web viewer export", "產生網頁", "make the web page"),
+]
+
+
+def plain(what):
+    for start, zh, en in PLAIN:
+        if what.startswith(start):
+            tail = what[len(start):] if start == "transcribe " else ""
+            return say(zh, en) + (say("：", ": ") + tail if tail else "")
+    return what
+
+
+def short_cmd(step):
+    """The step's command as typed from the folder the user is in."""
+    if not step["argv"]:
+        return step["cmd"]
+    script = step["argv"][1]
+    if os.path.normcase(os.getcwd()) == os.path.normcase(SKILL_DIR):
+        script = os.path.relpath(script)
+    return " ".join([python_cmd(), _q(script)] + [_q(a) for a in step["argv"][2:]])
+
+
+def agent_prompt(plan):
+    """What to paste into Claude Code (opened in this folder) to have all of it done."""
+    if not plan["questions"]:
+        speech_zh = speech_en = ""
+    else:
+        speech_zh = "講者說的是【中文／英文／中英夾雜，選一個】。錄音【有／沒有】病人資料。"
+        speech_en = "The speaker uses [English / Mandarin / both]. The recording [has / has no] patient information. "
+    return say(f"請讀 SKILL.md，把「{plan['input_dir']}」裡的課程整理成筆記網頁。{speech_zh}"
+               "筆記用繁體中文。先跑 scripts/check_setup.py 和 scripts/route_inputs.py，照印出來的順序做，"
+               "做完核對一遍筆記和投影片，再告訴我網頁檔在哪裡。",
+               f"Read SKILL.md and turn the lecture in \"{plan['input_dir']}\" into the notes page. {speech_en}"
+               "Run scripts/check_setup.py and scripts/route_inputs.py first and follow the printed order. "
+               "Check the notes against the slides, then tell me where the page is.")
+
+
+def print_plan(plan, why=False):
+    kinds = {"video": ("影片", "video"), "audio": ("錄音", "audio"), "pdf": ("PDF", "PDF"),
+             "image": ("圖片", "images"), "convert_first": ("要先轉成 PDF", "convert to PDF first"),
+             "other": ("用不到的檔案", "not used")}
+    print(say("素材：", "material: ") + plan["input_dir"])
     for k, v in plan["inputs"].items():
         shown = ", ".join(v[:6]) + (" …" if len(v) > 6 else "")
-        print(f"  {k:<14} {len(v):>3}  {shown}")
-    print(f"  slide route:   {plan['slide_route'] or 'NONE (transcript-only)'}")
+        print(f"  {say(*kinds[k])}  {len(v)}  {shown}")
+    if not plan["slide_route"]:
+        print(say("  沒有投影片：會做成只有文字的筆記", "  no slides: this becomes a transcript-only note"))
+    for line in plan.get("computer") or []:
+        print(line)
 
     if plan["questions"]:
-        print("\n== ask the user FIRST ==")
-        for q in plan["questions"]:
-            print(f"  ?? {q}")
+        print("\n" + say("== 先決定一件事 ==", "== decide this first =="))
+        print(say("  講者說哪種語言？把下面的 <LANG> 換成：zh（中文）、en（英文）、bilingual（中英夾雜）。\n"
+                  "  選錯的話，逐字稿會整份不能用。",
+                  "  Which language is spoken? Replace <LANG> below with en, zh (Mandarin) or bilingual "
+                  "(both mixed).\n  A wrong choice makes the whole transcript unusable."))
+        if why:
+            for q in plan["questions"]:
+                print(f"  ?? {q}")
 
-    print("\n== plan ==")
+    print("\n" + say("== 最省事：交給 AI 做 ==", "== easiest: let an AI agent do it =="))
+    print(say("  在 lecture-to-notes 資料夾打開 Claude Code，貼上：", "  Open Claude Code in the lecture-to-notes folder and paste:"))
+    print(f"\n  {agent_prompt(plan)}")
+
+    print("\n" + say("== 或自己一步一步跑（標「AI 寫」的步驟仍要 AI）==",
+                     "== or run it yourself, in this order (the AI steps still need one) =="))
     for s in plan["steps"]:
-        print(f"\n  {s['n']}. {s['what']}")
-        print(f"     why: {s['why']}")
+        print(f"\n  {s['n']}. {plain(s['what'])}")
+        if why:
+            print(f"     {s['what']}: {s['why']}")
         if s["cmd"]:
-            print(f"     {s['cmd']}")
+            print(f"     {short_cmd(s)}")
         else:
-            print("     (no command — this step is Claude's)")
+            print(say("     （AI 寫，沒有指令）", "     (no command: your AI agent writes this)"))
 
     if plan["warnings"]:
-        print("\n== warnings ==")
+        print("\n" + say("== 注意 ==", "== warnings =="))
         for w in plan["warnings"]:
             print(f"  !! {w}")
-    print("\n(plan only — nothing was run and nothing was written)")
+    print("\n" + say("（以上只是計畫，還沒有執行任何東西）", "(plan only — nothing was run and nothing was written)"))
+
+
+def describe_computer(plan, buckets, note):
+    """Lines about time and privacy for THIS computer and THIS material."""
+    out = [f"  {note}"] if note else []
+    speech = buckets["video"] + buckets["audio"]
+    if not speech:
+        return out
+    argv = next(s["argv"] for s in plan["steps"] if s["what"].startswith("transcribe "))
+    total = sum(media_duration(p) or 0 for p in speech)
+    if total:
+        mins = max(1, round(total / 60))
+        if "groq" in argv:
+            out.append(say(f"  錄音共 {mins} 分鐘，上傳到 Groq 轉錄，通常幾分鐘內完成",
+                           f"  {mins} min of recording, transcribed at Groq, usually within minutes"))
+        elif "cpu" in argv:
+            lo, hi = cpu_minutes("small", total)
+            out.append(say(f"  錄音共 {mins} 分鐘，在這台電腦轉錄大約要 {lo} 到 {hi} 分鐘",
+                           f"  {mins} min of recording; transcribing here takes roughly {lo} to {hi} min"))
+    out.append(say("  錄音會上傳到 Groq。有病人資料就不要這樣做，改加 --asr cpu", "  The audio is uploaded to Groq. "
+                   "Never do that with patient information: add --asr cpu instead") if "groq" in argv else
+               say("  錄音留在這台電腦。寫筆記時，逐字稿和投影片會交給你用的 AI",
+                   "  The recording stays on this computer. Writing the notes sends the transcript and slides to your AI"))
+    return out
 
 
 def main():
@@ -480,9 +598,17 @@ def main():
     ap.add_argument("--out-dir", default=None,
                     help="lecture output dir to put in the printed commands "
                          "(default: <dir>/_lecture)")
-    ap.add_argument("--no-gpu", action="store_true",
-                    help="plan for a computer without an NVIDIA card: Groq "
-                         "transcription (audio is uploaded), no slide-vision model")
+    card = ap.add_mutually_exclusive_group()
+    card.add_argument("--no-gpu", action="store_true",
+                      help="plan for a computer without an NVIDIA card (chosen by itself when "
+                           "this one has none)")
+    card.add_argument("--gpu", action="store_true",
+                      help="plan for an NVIDIA card even if none is found here")
+    ap.add_argument("--asr", choices=["groq", "cpu"], default=None,
+                    help="without a card: groq = upload the audio to Groq (needs GROQ_API_KEY), "
+                         "cpu = stay on this computer. Default: groq when a key is set, else cpu")
+    ap.add_argument("--why", action="store_true",
+                    help="also print the reason behind each step (for agents and maintainers)")
     ap.add_argument("--json", action="store_true",
                     help="emit the machine-readable plan instead of the "
                          "human-readable one")
@@ -490,24 +616,46 @@ def main():
 
     in_dir = os.path.abspath(args.dir)
     if not os.path.isdir(in_dir):
-        print(f"ERROR: not a directory: {in_dir}", file=sys.stderr)
+        is_file = os.path.isfile(in_dir)
+        print(say(f"錯誤：{'這是一個檔案，請給它所在的資料夾' if is_file else '找不到這個資料夾'}：{in_dir}",
+                  f"ERROR: not a directory{' (give the folder the file is in)' if is_file else ''}: {in_dir}"),
+              file=sys.stderr)
         sys.exit(2)
     out_dir = os.path.abspath(args.out_dir) if args.out_dir else os.path.join(
-        in_dir, "_lecture")
+        in_dir, OUT_NAME)
 
     buckets = classify(in_dir, args.recursive)
     if not any(buckets[k] for k in ("video", "audio", "pdf", "image",
                                     "convert_first")):
-        print(f"ERROR: no usable lecture material in {in_dir} "
-              f"(looked for video/audio/pdf/images)", file=sys.stderr)
+        print(say(f"錯誤：{in_dir} 裡沒有可以用的素材（影片、錄音、PDF 或投影片照片）。"
+                  "檔案放在子資料夾的話，加上 --recursive。",
+                  f"ERROR: no usable lecture material in {in_dir} "
+                  f"(looked for video/audio/pdf/images; add --recursive for subfolders)"), file=sys.stderr)
         sys.exit(2)
 
-    plan = build_plan(buckets, in_dir, out_dir, no_gpu=args.no_gpu)
+    note, vlm = "", None
+    no_gpu = args.no_gpu
+    if not (args.no_gpu or args.gpu):
+        usable, why = cuda_status()
+        if not usable:
+            no_gpu, note = True, why
+    if not no_gpu and not args.gpu and (gpu_total_mb() < 5500 or not ollama_ready()[1]):
+        vlm = "none"
+    asr = args.asr or ("groq" if (os.environ.get("GROQ_API_KEY") or "").strip().startswith("gsk_") else "cpu")
+    plan = build_plan(buckets, in_dir, out_dir, no_gpu=no_gpu, asr=asr, vlm=vlm)
     if args.json:
+        if python_cmd() != "python":        # `python` on PATH is another interpreter
+            for s in plan["steps"]:
+                if s["argv"]:
+                    s["argv"][0] = s["program"] = sys.executable
+                    s["cmd"] = " ".join(_q(a) for a in s["argv"])
         print(json.dumps(plan, ensure_ascii=False, indent=2))
     else:
-        print_plan(plan)
+        plan["computer"] = describe_computer(plan, buckets, note)
+        print_plan(plan, why=args.why)
 
 
 if __name__ == "__main__":
+    import _update_check  # repo-only; prints one line when a newer release exists
+    _update_check.register()
     main()

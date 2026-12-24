@@ -290,6 +290,9 @@ def main():
             # No audio to align against — consumers should not read these
             # timestamps as real positions in a recording.
             "no_audio": not slide_has_audio,
+            # "even" = a placeholder. Stage E replaces it with an estimate from the words
+            # spoken (page_times.py) and records which of the two a slide ended up with.
+            "time_basis": "even" if slide_has_audio else None,
             "ocr": {
                 "quick_text": text,
                 "quick_title_guess": title,
@@ -337,6 +340,8 @@ def main():
             f"per-slide={per_slide_s:.1f}s" if has_audio else "no-audio (timestamps 0)")
     print(f"OK {os.path.basename(d)}: {n_emitted}/{n} pages -> raw + dedup "
           f"(all canonical, {span})")
+    if has_audio:
+        print("  page times are placeholders for now; ground_slides.py places each page by the words spoken")
 
 
 if __name__ == "__main__":

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -22,6 +23,114 @@ from typing import Any, Callable, Iterable, Sequence
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 SKILL_DIR = os.path.dirname(SCRIPT_DIR)
+
+
+def _utf8_when_piped() -> None:
+    """Output that is captured (an AI agent, a log file) becomes UTF-8.
+
+    On Windows a pipe gets the ANSI code page: cp950 or cp1252 cannot encode the check
+    marks and Chinese the stages print, and the script died with UnicodeEncodeError
+    after the work was done. A real console window is already Unicode."""
+    for st in (sys.stdout, sys.stderr):
+        try:
+            if not st.isatty() and (st.encoding or "").lower().replace("-", "") != "utf8":
+                st.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError, OSError):
+            pass
+
+
+_utf8_when_piped()
+
+
+def ui_lang() -> str:
+    """"zh" or "en": the language of messages meant for a person. ``LTN_LANG`` wins,
+    else the language the computer is set to."""
+    v = (os.environ.get("LTN_LANG") or "").strip().lower()
+    if v:
+        return "zh" if v.startswith("zh") else "en"
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            return "zh" if ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF == 4 else "en"
+        except (AttributeError, OSError):
+            return "en"
+    for k in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        if os.environ.get(k) and not os.environ[k].startswith(("C", "POSIX")):
+            if os.environ[k].lower().startswith("zh"):
+                return "zh"
+            break
+    if sys.platform == "darwin":        # Terminal often runs with LANG unset or en_US
+        try:
+            out = subprocess.run(["defaults", "read", "-g", "AppleLanguages"], timeout=3,
+                                 capture_output=True, text=True).stdout
+            return "zh" if re.search(r'\(\s*"?zh', out) else "en"
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return "en"
+
+
+def say(zh: str, en: str) -> str:
+    return zh if ui_lang() == "zh" else en
+
+
+# import name -> what it is for; every one of these is in requirements.txt
+_PACKAGES = {"faster_whisper", "ctranslate2", "av", "rapidocr_onnxruntime", "PIL", "numpy",
+             "fitz", "pymupdf", "imagehash", "yaml", "rapidfuzz", "requests", "json_repair"}
+
+
+def venv_python() -> str | None:
+    """The interpreter of ``.venv`` inside this repo, if the user made one."""
+    p = os.path.join(SKILL_DIR, ".venv",
+                     *(("Scripts", "python.exe") if os.name == "nt" else ("bin", "python")))
+    return p if os.path.isfile(p) else None
+
+
+def python_cmd() -> str:
+    """How this very interpreter is started from the folder the user is in, ready to paste."""
+    which = shutil.which("python")
+    try:
+        if which and os.path.samefile(which, sys.executable):
+            return "python"
+    except OSError:
+        pass
+    try:
+        rel = os.path.relpath(sys.executable)
+        if not rel.startswith("..") and " " not in rel:
+            return rel
+    except ValueError:      # another drive
+        pass
+    if " " not in sys.executable:
+        return sys.executable
+    # PowerShell runs a quoted path only after the call operator
+    return ("& " if os.name == "nt" else "") + f'"{sys.executable}"'
+
+
+def missing_package_message(name: str) -> str:
+    v = venv_python()
+    if v and os.path.normcase(os.path.abspath(sys.prefix)) != os.path.normcase(
+            os.path.dirname(os.path.dirname(v))):
+        rel = ".venv\\Scripts\\python" if os.name == "nt" else ".venv/bin/python"
+        return say(f"錯誤：這次用的 Python 不是安裝時的那一個，所以找不到套件 {name}。\n"
+                   f"  請把指令開頭的 python 換成 {rel} 再跑一次（在 lecture-to-notes 資料夾裡）。",
+                   f"ERROR: this is not the Python the packages were installed into ({name} is missing).\n"
+                   f"  Start the command with {rel} instead of python (inside the lecture-to-notes folder).")
+    return say(f"錯誤：還沒安裝套件 {name}。在 lecture-to-notes 資料夾裡執行：\n"
+               f"  {python_cmd()} -m pip install -r requirements.txt",
+               f"ERROR: the package {name} is not installed. In the lecture-to-notes folder run:\n"
+               f"  {python_cmd()} -m pip install -r requirements.txt")
+
+
+def _friendly_excepthook(tp, val, tb) -> None:
+    if issubclass(tp, ModuleNotFoundError):
+        name = (val.name or "").split(".")[0]
+        if name in _PACKAGES:
+            print(missing_package_message(name), file=sys.stderr)
+            return
+    sys.__excepthook__(tp, val, tb)
+
+
+if sys.excepthook is sys.__excepthook__:
+    sys.excepthook = _friendly_excepthook
 
 
 def _die(msg: str) -> None:
@@ -268,12 +377,23 @@ def setup_nvidia_path() -> None:
                         os.environ["PATH"] = bin_dir + os.pathsep + os.environ.get("PATH", "")
 
 
-_INSTALL_HINTS = {
-    "ffmpeg": "install ffmpeg (Windows: winget install Gyan.FFmpeg / macOS: brew install ffmpeg) and put it on PATH",
-    "ffprobe": "ffprobe ships with ffmpeg (Windows: winget install Gyan.FFmpeg / macOS: brew install ffmpeg)",
-    "pandoc": "install pandoc (Windows: winget install JohnMacFarlane.Pandoc / macOS: brew install pandoc)",
-    "nvidia-smi": "install the NVIDIA driver, or run this stage on CPU",
+_INSTALL_CMDS = {      # (Windows, macOS, Linux)
+    "ffmpeg": ("winget install Gyan.FFmpeg", "brew install ffmpeg", "sudo apt install ffmpeg"),
+    "pandoc": ("winget install JohnMacFarlane.Pandoc", "brew install pandoc", "sudo apt install pandoc"),
 }
+_INSTALL_CMDS["ffprobe"] = _INSTALL_CMDS["ffmpeg"]      # ships with ffmpeg
+
+
+def install_hint(name: str) -> str:
+    """How to get a missing program on THIS system, in one or two plain sentences."""
+    if name not in _INSTALL_CMDS:
+        return say(f"請安裝 {name}", f"install {name} and put it on PATH")
+    cmd = _INSTALL_CMDS[name][0 if os.name == "nt" else 1 if sys.platform == "darwin" else 2]
+    if sys.platform == "darwin" and platform.machine() == "x86_64":
+        # Homebrew has had no ready-made Intel packages since 2026-09; it compiles for hours
+        cmd = cmd.replace("brew install", "sudo port install") + " (https://www.macports.org)"
+    return say(f"安裝指令：{cmd}　裝完要關掉這個視窗、重開一個，才找得到",
+               f"install it with: {cmd}   then close this window and open a new one")
 
 
 def require_binaries(*names: str) -> None:
@@ -282,9 +402,77 @@ def require_binaries(*names: str) -> None:
     if not missing:
         return
     for n in missing:
-        hint = _INSTALL_HINTS.get(n, f"install {n} and put it on PATH")
-        print(f"ERROR: required binary '{n}' not found — {hint}", file=sys.stderr)
+        print(say(f"錯誤：這台電腦找不到 {n}。{install_hint(n)}",
+                  f"ERROR: required binary '{n}' not found — {install_hint(n)}"), file=sys.stderr)
     sys.exit(2)
+
+
+def gpu_total_mb() -> int:
+    """Total memory of the first NVIDIA card in MB; 0 when there is none to use."""
+    if os.environ.get("CUDA_VISIBLE_DEVICES", "0").strip() in ("", "-1"):
+        return 0
+    try:
+        out = subprocess.run(["nvidia-smi", "--id=0", "--query-gpu=memory.total",
+                              "--format=csv,noheader,nounits"], capture_output=True, text=True,
+                             timeout=10).stdout.strip().splitlines()
+        return int(out[0].strip()) if out else 0
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return 0
+
+
+def cuda_status() -> tuple[bool, str]:
+    """(usable, why not) for transcription on the NVIDIA card.
+
+    A card alone is not enough on Windows: CTranslate2 needs cublas64_12.dll, which
+    comes with neither the driver nor faster-whisper. It only notices halfway, and the
+    run used to end as "0 segments, wrong --lang?"."""
+    if not gpu_total_mb():
+        return False, say("這台電腦沒有可用的 NVIDIA 顯示卡", "no usable NVIDIA card in this computer")
+    if sys.platform == "win32":
+        import ctypes
+        setup_nvidia_path()
+        try:
+            ctypes.CDLL("cublas64_12.dll", winmode=0)
+        except OSError:
+            return False, say(
+                "有 NVIDIA 顯示卡，但缺少它的運算元件（cublas64_12.dll）。要用顯示卡加速，先執行：\n"
+                f"  {python_cmd()} -m pip install -r requirements-nvidia.txt",
+                "there is an NVIDIA card, but its maths library (cublas64_12.dll) is missing. To use "
+                f"the card, first run:\n  {python_cmd()} -m pip install -r requirements-nvidia.txt")
+    return True, ""
+
+
+# Processor time per minute of recording, four cores (measured 2026-12: small 0.5 on a
+# desktop; large-v3-turbo 8 on the same one). Wide on purpose: laptops differ a lot, and
+# the progress line replaces the guess after the first minute.
+CPU_FACTOR = {"tiny": (0.1, 0.4), "base": (0.2, 0.7), "small": (0.5, 1.5), "medium": (1.5, 5)}
+
+
+def cpu_minutes(model: str, seconds: float) -> tuple[int, int]:
+    lo, hi = CPU_FACTOR.get(model, (3, 10))
+    return max(1, round(seconds * lo / 60)), max(2, round(seconds * hi / 60))
+
+
+def media_duration(path: str) -> float | None:
+    """Length in seconds, or None when ffprobe is missing or cannot tell."""
+    try:
+        return float(subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
+            capture_output=True, text=True, timeout=30).stdout.strip())
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
+def ollama_ready(model="minicpm-v:8b"):
+    """(installed, slide-vision model pulled). Asks only the ollama on this computer."""
+    if not shutil.which("ollama"):
+        return False, False
+    import urllib.request
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:11434/api/tags", timeout=2) as r:
+            return True, model in {m.get("name") for m in json.load(r).get("models") or []}
+    except Exception:  # noqa: BLE001 — not running
+        return True, False
 
 
 def nvidia_smi_mem_mb() -> int | None:
@@ -330,6 +518,48 @@ def load_config(skill_dir: str | None = None, filename: str = "config.yaml") -> 
         return yaml.safe_load(fh) or {}
 
 
+AUTHOR_MODEL = "breeze25"       # a local conversion; nobody else has it unless they build it
+# Hugging Face repo and download size of the models named in the docs.
+MODEL_DOWNLOADS = {"tiny": ("Systran/faster-whisper-tiny", 0.08),
+                   "base": ("Systran/faster-whisper-base", 0.15),
+                   "small": ("Systran/faster-whisper-small", 0.5),
+                   "medium": ("Systran/faster-whisper-medium", 1.5),
+                   "large-v3": ("Systran/faster-whisper-large-v3", 3.1),
+                   "large-v3-turbo": ("mobiuslabsgmbh/faster-whisper-large-v3-turbo", 1.6),
+                   "turbo": ("mobiuslabsgmbh/faster-whisper-large-v3-turbo", 1.6)}
+
+
+def has_author_model(cfg: dict | None = None) -> bool:
+    """True when the breeze25 alias points at a directory that exists here."""
+    ref = (((cfg or {}).get("models") or {}).get("aliases") or {}).get(AUTHOR_MODEL) or ""
+    root = (os.environ.get("LECTURE_WHISPER_MODEL_DIR")
+            or ((cfg or {}).get("paths") or {}).get("whisper_model_dir") or "")
+    if "{whisper_model_dir}" in ref and not root:
+        return False
+    path = ref.replace("{whisper_model_dir}", str(root).rstrip("/\\"))
+    return bool(path) and os.path.isdir(path)
+
+
+def default_model(cfg: dict | None, on_gpu: bool) -> str:
+    """The model used when --model is not given: one this computer has or can download,
+    and can run. large-v3 needs ~4.5 GB of graphics memory."""
+    if has_author_model(cfg):
+        return AUTHOR_MODEL
+    return "large-v3" if on_gpu and gpu_total_mb() >= 5500 else "small"
+
+
+def model_download_gb(ref: str) -> float:
+    """GB that loading ``ref`` will download first; 0 when it is already here or a path."""
+    if ref not in MODEL_DOWNLOADS:
+        return 0.0
+    repo, gb = MODEL_DOWNLOADS[ref]
+    try:
+        from huggingface_hub import try_to_load_from_cache
+        return 0.0 if isinstance(try_to_load_from_cache(repo, "model.bin"), str) else gb
+    except Exception:  # noqa: BLE001 — only a notice depends on this
+        return gb
+
+
 def resolve_model(name: str, cfg: dict | None = None) -> str:
     """Resolve a model alias (``models.aliases``) to a path or HF hub name.
 
@@ -341,6 +571,16 @@ def resolve_model(name: str, cfg: dict | None = None) -> str:
     cfg = cfg if cfg is not None else {}
     aliases = ((cfg.get("models") or {}).get("aliases") or {})
     resolved = aliases.get(name, name)
+    if name == AUTHOR_MODEL and not has_author_model(cfg):
+        _die(say(
+            f"錯誤：模型 {AUTHOR_MODEL} 是作者自己轉換的，這台電腦上沒有。\n"
+            "  把 --model 整個拿掉，程式會自己選一個能下載的；或指定 --model small"
+            "（0.5 GB，沒有顯示卡也能跑）、--model large-v3（3.1 GB，要 NVIDIA 顯示卡）。",
+            f"ERROR: model alias '{AUTHOR_MODEL}' needs a local model directory: it is the author's own "
+            "conversion and is not on this computer.\n"
+            "  Leave --model out and the script picks one it can download, or name one: "
+            "--model small (0.5 GB, runs without a graphics card) or --model large-v3 (3.1 GB, "
+            "needs an NVIDIA card). Built your own? Set paths.whisper_model_dir in config.yaml."))
 
     model_dir = (os.environ.get("LECTURE_WHISPER_MODEL_DIR")
                  or ((cfg.get("paths") or {}).get("whisper_model_dir") or ""))

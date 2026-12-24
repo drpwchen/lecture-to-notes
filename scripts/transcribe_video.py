@@ -47,9 +47,10 @@ alias for backward compatibility with older SKILL.md invocations.
 Models
 ------
 ``--model`` takes an alias from config.yaml (``models.aliases``) or any path /
-Hugging Face hub name. Default ``breeze25`` (a local converted model; set
-``paths.whisper_model_dir`` or ``LECTURE_WHISPER_MODEL_DIR``). Without a local
-model directory, use ``--model large-v3``, which faster-whisper downloads.
+Hugging Face hub name. Without ``--model`` the script uses one this computer can run:
+``breeze25`` where that local conversion exists (``paths.whisper_model_dir`` or
+``LECTURE_WHISPER_MODEL_DIR``), else ``large-v3`` on an NVIDIA card with 6 GB or more
+(3.1 GB download), else ``small`` (0.5 GB download, runs on the processor).
 
 Production invocation = the BARE defaults (2026-10-20)
 ------------------------------------------------------
@@ -86,9 +87,10 @@ HANDOFF_NAME = ".transcribe_handoff.json"
 # CTranslate2 objects parked so they are never destructed in-process.
 _KEEPALIVE: list = []
 
-from _common import (atomic_write_json, contained_path, fmt_hms, gpu_lease_ctx,
-                     load_config, require_binaries, require_network_allowed,
-                     resolve_model, resolve_pause_flag, setup_nvidia_path,
+from _common import (AUTHOR_MODEL, CPU_FACTOR, atomic_write_json, contained_path, cuda_status,
+                     default_model, fmt_hms, gpu_lease_ctx, has_author_model, load_config,
+                     model_download_gb, require_binaries, require_network_allowed,
+                     resolve_model, resolve_pause_flag, say, setup_nvidia_path,
                      wait_if_paused, write_transcript_lines)
 
 
@@ -375,6 +377,60 @@ def transcribe_with_fallback(audio_path: str, model_factory, decode_params: dict
 # Main
 # ----------------------------------------------------------------------
 
+TRUNCATED_RC = 4        # a transcript was written, but it stops before the recording does
+
+def cpu_eta(model_ref: str, duration_s: float | None) -> str:
+    """" 60:00 of recording: about 30:00 to 1:30:00 on this processor.", or ""."""
+    if not duration_s:
+        return ""
+    lo, hi = CPU_FACTOR.get(model_ref, (3, 10))
+    a, b = fmt_hms(duration_s * lo), fmt_hms(duration_s * hi)
+    return say(f"錄音長 {fmt_hms(duration_s)}，沒有顯示卡大約要跑 {a} 到 {b}。",
+               f"The recording is {fmt_hms(duration_s)} long; without a graphics card this "
+               f"takes roughly {a} to {b}.")
+
+
+class Progress:
+    """One line every ``every_s`` seconds: how far, and how long at the measured speed."""
+
+    def __init__(self, duration_s: float | None, every_s: float = 20.0):
+        self.total, self.every = duration_s, every_s
+        self.first: tuple[float, float] | None = None
+        self.last = 0.0
+
+    def update(self, at_s: float) -> None:
+        now = time.time()
+        if self.first is None:      # the clock starts at the first text: loading is not speed
+            self.first, self.last = (now, at_s), now
+            return
+        t0, at0 = self.first
+        if not self.total or now - self.last < self.every or at_s - at0 < 30:
+            return
+        self.last = now
+        left = (now - t0) * max(0.0, self.total - at_s) / (at_s - at0)
+        print(say(f"  已轉錄 {fmt_hms(at_s)}／{fmt_hms(self.total)}"
+                  f"（{min(99, int(100 * at_s / self.total))}%），大約還要 {fmt_hms(left)}",
+                  f"  {fmt_hms(at_s)} of {fmt_hms(self.total)} done "
+                  f"({min(99, int(100 * at_s / self.total))}%), about {fmt_hms(left)} left"),
+              file=sys.stderr, flush=True)
+
+
+def explain_model_error(err: BaseException, model_ref: str) -> str:
+    """The first load downloads the model; when that is what failed, say so."""
+    text = f"{type(err).__name__}: {err}"
+    if re.search(r"huggingface|hf\.co|ConnectionError|LocalEntryNotFound|ConnectError|"
+                 r"Max retries|getaddrinfo|snapshot folder|offline", text, re.I):
+        return say(f"錯誤：語音模型 {model_ref} 下載失敗（第一次使用要從 huggingface.co 下載）。\n"
+                   "  請確認網路能開 https://huggingface.co，再跑一次同樣的指令，會接著下載。\n"
+                   "  醫院網路常會擋，可以改用手機熱點。",
+                   f"ERROR: the speech model {model_ref} could not be downloaded (the first use "
+                   "fetches it from huggingface.co).\n"
+                   "  Check that https://huggingface.co opens, then run the same command again; "
+                   "it resumes. Hospital networks often block it: try a phone hotspot.")
+    return say(f"錯誤：語音模型 {model_ref} 載入失敗：{str(err)[:300]}",
+               f"ERROR: model load failed for {model_ref!r}: {str(err)[:300]}")
+
+
 def _warn_off_default(args) -> None:
     """Loudly flag a first pass that deviates from the adopted config.
 
@@ -387,7 +443,7 @@ def _warn_off_default(args) -> None:
         off.append(f"--beam-size {args.beam_size} (adopted: 5; beam 10 loses recall)")
     if args.initial_prompt or args.initial_prompt_file:
         off.append("--initial-prompt (invents near-miss words on a first pass)")
-    if args.model != "breeze25":
+    if args.model and args.model != AUTHOR_MODEL and _author_model_here():
         off.append(f"--model {args.model} (adopted: breeze25; ties large-v3 on English)")
     if not args.no_condition:
         off.append("--condition (propagates drift / repetition)")
@@ -397,6 +453,13 @@ def _warn_off_default(args) -> None:
               "".join("\n  - " + o for o in off) +
               "\n  OK only for the anti-collapse retry or a CPU/no-local-model machine.",
               file=sys.stderr)
+
+
+def _author_model_here() -> bool:
+    try:
+        return has_author_model(load_config())
+    except Exception:  # noqa: BLE001 — a broken config is reported where it matters
+        return False
 
 
 def main() -> int:
@@ -448,11 +511,11 @@ def main() -> int:
                              "sentence-level re-segmentation via split_segments.py; "
                              "conference speech yields 20-30s segments that span "
                              "multiple slides, blurring text<->slide alignment)")
-    parser.add_argument("--model", default="breeze25",
+    parser.add_argument("--model", default=None,
                         help="Whisper model alias (config.yaml models.aliases), path, "
-                             "or HF hub name. Default breeze25 — won the 2026-07-12 "
-                             "n=15 sweep: +49%% medical-term capture vs large-v3, no "
-                             "簡體 drift. No local model dir? use --model large-v3.")
+                             "or HF hub name. Default: breeze25 where that local "
+                             "conversion exists, else large-v3 on an NVIDIA card "
+                             "(3.1 GB download), else small (0.5 GB, no card needed).")
     parser.add_argument("--compute-type", default="float16",
                         help="CTranslate2 compute type (default float16; try int8_float16 for low VRAM)")
     parser.add_argument("--device", choices=["auto", "cuda", "cpu"], default="auto",
@@ -556,9 +619,26 @@ def main() -> int:
     if args.engine == "groq" and args.groq_fallback != "local":
         # Nothing local will load, so a local-model alias (the default breeze25
         # points at a directory only the author has) must not abort a Groq run.
-        model_ref = args.model
+        model_ref = args.model or "whisper-large-v3-turbo"
     else:
-        model_ref = resolve_model(args.model, cfg)
+        if args.device != "cpu":
+            usable, why = cuda_status()
+            if not usable and args.device == "cuda":
+                print(say(f"錯誤：--device cuda 不能用：{why}", f"ERROR: --device cuda: {why}"),
+                      file=sys.stderr)
+                return 2
+            if not usable:
+                args.device = "cpu"
+                print(say(f"[轉錄] {why}\n  這次改用處理器（CPU）跑，比較慢，結果一樣能用。",
+                          f"[transcribe] {why}\n  Using the processor (CPU) this time: slower, "
+                          "but it works."), file=sys.stderr)
+        model_ref = resolve_model(args.model or default_model(cfg, args.device != "cpu"), cfg)
+        if not args.model and model_ref in CPU_FACTOR and args.lang in ("zh", "bilingual"):
+            print(say(f"[轉錄] 提醒：{model_ref} 是小模型，中文課的錯字會明顯偏多。錄音裡沒有病人資料的話，"
+                      "改用 --engine groq（免費金鑰）會快很多也準很多。",
+                      f"[transcribe] Note: {model_ref} is a small model and makes many mistakes on "
+                      "Mandarin. With no patient information in the recording, --engine groq (free "
+                      "key) is much faster and more accurate."), file=sys.stderr)
 
     initial_prompt = args.initial_prompt
     if args.initial_prompt_file:
@@ -783,11 +863,15 @@ def main() -> int:
     # ---- Model setup ----
     setup_nvidia_path()
 
-    def _cpu_eta() -> str:
-        if not duration_s:
-            return ""
-        return (f" This {fmt_hms(duration_s)} recording will take roughly "
-                f"{fmt_hms(duration_s * 1.5)}-{fmt_hms(duration_s * 3)} on CPU.")
+    def _announce_download() -> None:
+        gb = model_download_gb(model_ref)
+        if gb:
+            print(say(f"[轉錄] 第一次使用：先下載語音模型 {model_ref}（約 {gb} GB，只下載這一次）…",
+                      f"[transcribe] First use: downloading the speech model {model_ref} "
+                      f"(about {gb} GB, once)…"), file=sys.stderr, flush=True)
+        os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
+        import logging      # "unauthenticated requests" reads like an error and is not one
+        logging.getLogger("huggingface_hub").setLevel(logging.ERROR)
 
     def _cpu_model():
         from faster_whisper import WhisperModel
@@ -797,10 +881,11 @@ def main() -> int:
         return WhisperModel(model_ref, device="cpu", compute_type="int8")
 
     def model_factory():
+        _announce_download()
         from faster_whisper import WhisperModel
         if args.device == "cpu":
-            print(f"[transcribe] --device cpu: loading {model_ref!r} as CPU int8."
-                  f"{_cpu_eta()}", file=sys.stderr)
+            print(say(f"[轉錄] 用處理器（CPU）跑模型 {model_ref}。", f"[transcribe] CPU, model {model_ref}. ")
+                  + cpu_eta(model_ref, duration_s), file=sys.stderr, flush=True)
             log.emit("device", status="running", device="cpu", compute_type="int8",
                      reason="--device cpu")
             return _cpu_model()
@@ -818,17 +903,14 @@ def main() -> int:
             cuda_missing = any(k in msg for k in (
                 "cuda", "cudnn", "cublas", "no gpu", "libcuda", "nvidia", "driver"))
             if args.device == "cuda" or not (cuda_missing or gpu_oom):
-                print(f"ERROR: model load failed for {model_ref!r} with "
-                      f"compute_type={args.compute_type!r}: {gpu_err}",
-                      file=sys.stderr)
                 raise
             why = ("GPU out of memory loading the model — the card is too small "
                    "for it (2-4 GB cards: try --model small or --engine groq)"
                    if gpu_oom else "CUDA unavailable")
             print("=" * 72, file=sys.stderr)
             print(f"WARNING: {why} ({str(gpu_err)[:200]})", file=sys.stderr)
-            print(f"WARNING: falling back to CPU int8 — 10-20x SLOWER.{_cpu_eta()}",
-                  file=sys.stderr)
+            print(f"WARNING: falling back to CPU int8 — 10-20x SLOWER. "
+                  f"{cpu_eta(model_ref, duration_s)}", file=sys.stderr)
             print("WARNING: Ctrl-C now and fix CUDA if that is not acceptable.",
                   file=sys.stderr)
             print("=" * 72, file=sys.stderr)
@@ -902,6 +984,7 @@ def main() -> int:
             log.close()
             return OOM_RETRY_RC
         except Exception as e:  # noqa: BLE001
+            print(explain_model_error(e, model_ref), file=sys.stderr)
             log.stage_done(success=False, error=str(e)[:500])
             log.close()
             return 2
@@ -915,8 +998,11 @@ def main() -> int:
                  batch_fallback_triggered=fallback_triggered)
 
         results: list[dict] = []
+        stopped_by: Exception | None = None
+        progress = Progress(duration_s)
         try:
             for seg in segments_iter:
+                progress.update(seg.end)
                 rec = {
                     "start": round(seg.start, 2),
                     "end": round(seg.end, 2),
@@ -941,9 +1027,11 @@ def main() -> int:
                     # instead of the entire transcript (see _write_partial).
                     _write_partial(transcript_partial, results)
         except Exception as e:  # noqa: BLE001
+            stopped_by = e
             log.emit("segment_iteration_error", status="error",
                      error=str(e)[:500], n_segments_so_far=len(results))
-            # Continue with whatever we got — partial is better than zero.
+            # Keep whatever we got — partial is better than zero — but the parent
+            # says so and exits non-zero: half a lecture must not pass for a whole one.
 
         # ---- Write outputs (INSIDE the heartbeat block — see below) ----
         # faster-whisper 1.2.1 + ctranslate2 4.7.1 on Windows/CUDA abort the
@@ -983,12 +1071,20 @@ def main() -> int:
     # sent empty transcripts downstream, where "no content" is indistinguishable
     # from a quiet lecture until someone reads the finished note.
     if not results:
-        msg = (f"ERROR: transcription produced 0 segments from {media_path}. "
-               f"Likely causes: wrong --lang (ran {args.lang!r}), a silent or "
-               "music-only audio track, or a corrupt media file. Listen to "
-               f"{audio_path} and check the language before re-running.")
+        if stopped_by is not None:      # the decoder failed: not a language problem
+            msg = say(f"錯誤：轉錄中斷，還沒有任何文字：{str(stopped_by)[:300]}\n"
+                      "  可以先加 --device cpu --model small 再跑一次（不用顯示卡，比較慢）。",
+                      f"ERROR: transcription stopped before any text: {str(stopped_by)[:300]}\n"
+                      "  Try again with --device cpu --model small (no graphics card, slower).")
+        else:
+            msg = say(f"錯誤：{media_path} 沒有轉錄出任何文字。可能是語言選錯（這次用 --lang {args.lang}）、"
+                      f"錄音沒有聲音，或檔案壞了。先聽聽看 {audio_path}，確認語言再重跑。",
+                      f"ERROR: transcription produced 0 segments from {media_path}. "
+                      f"Likely causes: wrong --lang (ran {args.lang!r}), a silent or "
+                      "music-only audio track, or a corrupt media file. Listen to "
+                      f"{audio_path} and check the language before re-running.")
         print(msg, file=sys.stderr)
-        log.stage_done(success=False, n_segments=0, error="0 segments",
+        log.stage_done(success=False, n_segments=0, error=str(stopped_by or "0 segments")[:300],
                        lang=args.lang, total_wall_s=round(wall_s, 1))
         if append_run_summary is not None:
             try:
@@ -1023,7 +1119,7 @@ def main() -> int:
                    total_wall_s=round(wall_s, 1))
     _record_provenance(
         output_dir, media_path, engine="faster-whisper", provider="local", network="none",
-        model=args.model,
+        model=args.model or model_ref,
         params={"lang": args.lang, "beam_size": args.beam_size, "batched": args.batched,
                 "batch_size": used_bs, "condition_on_previous_text": not args.no_condition,
                 "vad": args.vad, "word_timestamps": args.word_timestamps,
@@ -1059,6 +1155,9 @@ def main() -> int:
         "n_segments": len(results),
         "device_cpu": os.environ.get("LECTURE_ASR_DEVICE", "").lower() == "cpu",
         "duration_s": duration_s,
+        "model": model_ref,
+        "stopped_at": results[-1]["end"] if stopped_by is not None else None,
+        "stopped_by": str(stopped_by)[:300] if stopped_by is not None else None,
     })
     log.close()
     return 0
@@ -1148,7 +1247,7 @@ def _run_parent(args, output_dir, audio_path, transcript_json, handoff_path,
         print("[transcribe] collapse retry skipped (no transcript or no audio)",
               file=sys.stderr)
         return 0
-    model_ref = args.model
+    model_ref = args.model or handoff.get("model") or AUTHOR_MODEL
     retry_env = dict(os.environ)
     if handoff.get("device_cpu"):
         retry_env["LECTURE_ASR_DEVICE"] = "cpu"
@@ -1199,11 +1298,23 @@ def _run_parent(args, output_dir, audio_path, transcript_json, handoff_path,
         except OSError:
             pass
 
+    if handoff.get("stopped_at") is not None:
+        at, total = fmt_hms(handoff["stopped_at"]), fmt_hms(duration_s or 0)
+        print(say(f"錯誤：轉錄只做到 {at}（全長 {total}）就中斷了：{handoff.get('stopped_by')}\n"
+                  f"  前面的文字已存進 {transcript_json}，但後面是空的。請重跑一次，不要直接拿去寫筆記。",
+                  f"ERROR: transcription stopped at {at} of {total}: {handoff.get('stopped_by')}\n"
+                  f"  The text so far is in {transcript_json}, the rest is missing. Run it again "
+                  "before writing notes from it."), file=sys.stderr)
+        return TRUNCATED_RC
+    print(say(f"完成：{len(results)} 段文字 -> {transcript_json}",
+              f"Done: {len(results)} segments -> {transcript_json}"))
     return 0
 
 
 if __name__ == "__main__":
     rc = main()
+    import _update_check  # repo-only; prints one line when a newer release exists
+    _update_check.run()  # explicit: the os._exit below skips atexit
     # Skip interpreter teardown: CTranslate2's CUDA cleanup aborts the process
     # with 0xC0000409 on Windows (upstream #1293/#71, no released fix), turning a
     # finished transcription into a "failed" job. Verified 2026-07-25 on a chunk

@@ -167,7 +167,7 @@ class EndToEnd(unittest.TestCase):
         with open(os.path.join(out, "slides_grounded.json"), encoding="utf-8") as f:
             slides = json.load(f)
         self.assertEqual([(s["timestamp_start"], s["timestamp_end"]) for s in slides],
-                         [(0, 6), (6, 13), (13, 20)])
+                         [(0, 5), (5, 10), (10, 20)])      # where each page's words are spoken
         # the last command again: nothing breaks, the original is still there
         r = subprocess.run([sys.executable] + plan["steps"][-1]["argv"][1:], env=env,
                            capture_output=True, encoding="utf-8", errors="replace", timeout=240)

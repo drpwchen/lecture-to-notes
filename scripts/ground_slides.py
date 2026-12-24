@@ -29,7 +29,8 @@ import re
 import sys
 import time
 
-from _common import atomic_write_json, contained_path, die_on_unsafe_path, load_segments
+from _common import atomic_write_json, contained_path, die_on_unsafe_path, fmt_hms, load_segments
+from page_times import estimate as estimate_page_times
 from provenance import record as record_provenance
 
 
@@ -385,6 +386,25 @@ def load_transcript(out_dir):
     return load_segments(path)
 
 
+def place_pages(slides, segments):
+    """Replace evenly spread page times (``time_basis: even``) with an estimate from the
+    speech, in place. Returns (n pages, placed?) for the summary line."""
+    pages = [s for s in slides if s.get("time_basis") in ("even", "speech")
+             and (s.get("dedup") or {}).get("is_canonical")]
+    if not pages:
+        return 0, False
+    end = max([s["timestamp_end"] for s in pages] + [seg.get("end", 0) for seg in segments])
+    times = estimate_page_times([(s.get("ocr") or {}).get("quick_text") or "" for s in pages],
+                                [s for s in segments if (s.get("text") or "").strip()], end)
+    if not times:
+        return len(pages), False
+    for s, (a, b) in zip(pages, times):
+        s["timestamp_start"], s["timestamp_end"] = int(a), int(b)
+        s["time_str"] = f"{fmt_hms(a)}-{fmt_hms(b)}"
+        s["time_basis"] = "speech"
+    return len(pages), True
+
+
 @die_on_unsafe_path
 def main():
     parser = argparse.ArgumentParser(description="Stage E: transcript grounding")
@@ -401,7 +421,7 @@ def main():
     out_path = contained_path(args.out_dir, "slides_grounded.json")
 
     if not os.path.isfile(vlm_path):
-        print(f"ERROR: {vlm_path} not found. Run ocr_slides.py first.", file=sys.stderr)
+        print(f"ERROR: {vlm_path} not found. Run vlm_signals.py first.", file=sys.stderr)
         sys.exit(2)
 
     if args.config:
@@ -420,6 +440,12 @@ def main():
     segments = load_transcript(args.out_dir)
 
     start = time.time()
+    n_pages, placed = place_pages(slides, segments)
+    if n_pages:
+        print(f"  {n_pages} slides placed by the words spoken (an estimate: check it where the "
+              "speaker jumps around)" if placed else
+              f"  WARNING: {n_pages} slides are only spread evenly over the recording: the speech "
+              "shares too few words with them to do better. Do not trust their times.")
     grounded = []
     for s in slides:
         if not s.get("dedup", {}).get("is_canonical"):

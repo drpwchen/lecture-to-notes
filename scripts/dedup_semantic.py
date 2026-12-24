@@ -16,11 +16,18 @@ Dual-signal fusion:
 
 Merge rule:
   Adjacent canonical candidates (n, n+1) merge into one semantic_group if
-    (text_subset OR layout_similarity > 0.85)
+    (text_subset OR (layout_similarity > 0.85 AND the texts do not disagree))
     AND time_gap < 60s
+  "Disagree" = both frames carry text and less than 60 % of it matches. Slides of
+  one deck share a template, so layout alone called different slides the same: on a
+  filmed lecture 8 of 24 slides vanished that way, with no warning.
+  A text of a few characters (a page number) is inside almost any other text, so it
+  only counts as a subset when the layout agrees too.
 
 Canonical pick within a group:
-  Slide with the longest quick_text. If tie, the LAST slide (latest reveal).
+  The LAST slide whose quick_text is about as long as the longest one (>= 85 %).
+  A build only grows, so the last frame is the complete one; picking strictly by
+  length kept a half-revealed slide whenever OCR missed part of the final frame.
 
 Usage:
     python dedup_semantic.py <out_dir> [--force]
@@ -203,6 +210,33 @@ def text_subset_ratio(a, b, fuzz_lib):
     return max(r1, r2) / 100.0
 
 
+# Shorter than this, a text cannot say whether two frames show the same slide.
+MIN_TEXT = 12
+# partial_ratio of two different slides measured 0.34-0.54 on four real lectures, of the
+# same slide growing or re-read by OCR 0.73-0.99.
+SAME_TEXT_MIN = 0.60
+# Layout needed before a text shorter than MIN_TEXT counts as "contained".
+SHORT_TEXT_LAYOUT = 0.60
+
+
+def should_merge(prev_text, curr_text, text_overlap, fused, text_threshold, layout_threshold,
+                 have_text_signal=True):
+    """(merge?, layout_vetoed?) for two neighbouring frames.
+
+    A wrong merge deletes a slide without a trace; a missed one costs a duplicate. So
+    when the two signals contradict each other, the frames stay apart."""
+    n_prev = len((clean_quick_text(prev_text) or "").strip())
+    n_curr = len((clean_quick_text(curr_text) or "").strip())
+    both_have_text = min(n_prev, n_curr) >= MIN_TEXT
+    text_merge = text_overlap >= text_threshold / 100.0
+    if text_merge and not both_have_text:
+        text_merge = fused is not None and fused > SHORT_TEXT_LAYOUT
+    layout_merge = fused is not None and fused > layout_threshold
+    vetoed = (layout_merge and not text_merge and have_text_signal
+              and both_have_text and text_overlap < SAME_TEXT_MIN)
+    return text_merge or (layout_merge and not vetoed), vetoed
+
+
 # --------------------------- main grouping ------------------------------------
 
 def group_slides(slides, slides_dir, fuzz_lib, ssim_fn,
@@ -211,10 +245,9 @@ def group_slides(slides, slides_dir, fuzz_lib, ssim_fn,
     """Assign each slide a semantic_group_id; returns enriched list.
 
     Merges adjacent slides where:
-      (text overlap >= text_threshold/100) OR (layout similarity > layout_threshold)
-      AND time gap < max_gap_seconds
+      should_merge() says they show the same slide AND time gap < max_gap_seconds
 
-    Canonical = longest quick_text in the group (tie: latest).
+    Canonical = the last frame with (nearly) the longest quick_text in the group.
     """
     if not slides:
         return slides
@@ -243,15 +276,11 @@ def group_slides(slides, slides_dir, fuzz_lib, ssim_fn,
             return
         group_id += 1
 
-        # Canonical: longest CLEANED quick_text (Zoom-UI chrome stripped first,
-        # 2026-07-04 fix); tie -> latest (last in time order)
-        canonical_idx = 0
-        max_len = -1
-        for i, sl in enumerate(current_group):
-            tl = len(clean_quick_text(sl["ocr"].get("quick_text") or ""))
-            if tl > max_len or (tl == max_len and i > canonical_idx):
-                max_len = tl
-                canonical_idx = i
+        # Canonical: the last frame with (nearly) the longest CLEANED quick_text
+        # (Zoom-UI chrome stripped first, 2026-07-04 fix)
+        lens = [len(clean_quick_text(sl["ocr"].get("quick_text") or ""))
+                for sl in current_group]
+        canonical_idx = max(i for i, n in enumerate(lens) if n >= 0.85 * max(lens))
         canonical_filename = current_group[canonical_idx]["filename"]
 
         group_start = current_group_start
@@ -317,10 +346,14 @@ def group_slides(slides, slides_dir, fuzz_lib, ssim_fn,
             "layout_similarity": (round(fused, 3) if fused is not None else None),
         })
 
-        text_merge = text_overlap >= (text_threshold / 100.0)
         # fused is None when SSIM is unavailable or an image failed to load — no
         # layout opinion, so never merge on it (see try_import_skimage warning).
-        layout_merge = fused is not None and fused > layout_threshold
+        same_slide, vetoed = should_merge(
+            prev["ocr"].get("quick_text"), curr["ocr"].get("quick_text"),
+            text_overlap, fused, text_threshold, layout_threshold,
+            have_text_signal=fuzz_lib is not None)
+        if vetoed:
+            curr["dedup"]["kept_apart_by_text"] = True
         within_gap = time_gap < max_gap_seconds
         # Span cap: a static-layout live screen (e.g. an ultrasound machine UI)
         # stays >layout_threshold for minutes at fine sampling, chaining the whole
@@ -330,7 +363,7 @@ def group_slides(slides, slides_dir, fuzz_lib, ssim_fn,
                        (curr.get("timestamp_end", curr["timestamp_start"])
                         - current_group_start) <= max_span_seconds)
 
-        if (text_merge or layout_merge) and within_gap and within_span:
+        if same_slide and within_gap and within_span:
             current_group.append(curr)
             current_group_start = min(current_group_start, curr["timestamp_start"])
         else:
@@ -424,6 +457,13 @@ def main():
     elapsed = time.time() - start
     print(f"\nDone: {len(enriched)} input slides -> {canonical_count} canonical "
           f"({len(enriched) - canonical_count} superseded) in {elapsed:.1f}s")
+    kept_apart = [s for s in enriched if s["dedup"].get("kept_apart_by_text")]
+    if kept_apart:
+        print(f"  {len(kept_apart)} slide(s) look like the one before but say something else: "
+              "kept as separate slides")
+    for s in enriched:
+        if not s["dedup"].get("is_canonical"):
+            print(f"  merged: {s['filename']} into {s['dedup']['superseded_by']}")
     print(f"Output: {out_path}")
 
     if log:

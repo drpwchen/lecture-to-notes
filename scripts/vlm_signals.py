@@ -90,7 +90,7 @@ except ImportError:
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
-from _common import (atomic_write_json, contained_path, die_on_unsafe_path,  # noqa: E402
+from _common import (say, atomic_write_json, contained_path, die_on_unsafe_path,  # noqa: E402
                      require_network_allowed)
 from provenance import record as record_provenance  # noqa: E402
 
@@ -503,7 +503,10 @@ def _ollama_base(url=None):
     return f"{u.scheme}://{u.netloc}"
 
 
-NO_VLM_ENGINE_HELP = (
+NO_VLM_ENGINE_HELP = say(
+    "  最簡單：同一個指令後面加上 --vlm-engine none 再跑一次。\n"
+    "  這一步是選用的，跳過也能做出完整的網頁，筆記會用投影片上的文字。\n"
+    "  想用的話（要有約 6 GB 記憶體的顯示卡）：安裝 https://ollama.com ，執行 ollama pull {model}，再重跑。\n",
     "  Pick one:\n"
     "    1. Run without slide vision (OCR / PDF text only; fully supported):\n"
     "         python vlm_signals.py <out_dir> --vlm-engine none\n"

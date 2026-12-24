@@ -27,73 +27,131 @@ LLM 只在最後一步負責寫，而且只能根據前面產生的證據寫。
 
 怎麼做的、花多久、改了哪些字，都在 [`showcase/`](showcase/README.md)。
 
-## 起心動念
+## 第一次使用（沒寫過程式也可以）
 
-從以前就覺得復健科的課程很難做筆記——特別是徒手治療、超音波影像這種，知識
-藏在「動作」裡，要有影片才學得起來。所以很多復健科的課，現場都是滿滿的腳架，
-大家錄回去打算配飯複習。但實際上，幾小時的影片根本不會回去看完。
+照順序做，大約 30 分鐘，大部分在等下載。
 
-有了 AI 之後，原本的思路是教它精準截圖，把影片塞回傳統「文字＋圖片」的筆記
-形式。後來想通了：筆記不必拘泥於那個形狀。直接做成一個網頁，把影片跟逐字稿
-對上，想看哪段就跳到哪段——畢竟真正想知道的，是動態下到底怎麼操作！於是變成
-現在的形式：總整理拿來讀、逐字稿拿來驗證、影片永遠在一鍵之外。
+**開始前先知道**
 
-## 環境需求
+| | |
+|---|---|
+| 要下載多少 | 程式與套件 1 GB 以內，加上語音模型 0.5 GB（有 NVIDIA 顯示卡的電腦是 3.1 GB）。硬碟留 5 GB。都只下載一次 |
+| 要花多少錢 | 工具免費。寫筆記要用 AI，這裡用 [Claude Code](https://claude.com/claude-code)，需要付費的 Claude 方案 |
+| 一小時的課要等多久 | 有 NVIDIA 顯示卡：幾分鐘到十幾分鐘。沒有（多數筆電、所有 Mac）：約 30 到 90 分鐘，用 Groq 則是幾分鐘。寫筆記另計 |
+| 什麼會離開電腦 | 錄音和影片留在你的電腦。寫筆記時，**逐字稿和投影片會送給 Claude**。所以有病人資料的錄音不要用 |
 
-- Windows 11 實測（NVIDIA RTX 3070 Ti 8GB）。Linux/macOS 理論上可行但未測。
-- Python 3.12（不要用 3.13 以上：OCR 套件 `rapidocr-onnxruntime` 不支援）、`ffmpeg` 與 `ffprobe` 必須在 PATH。
-- **NVIDIA GPU（8GB 以上）是快速路徑，不是硬需求。**沒有的話：
-  - **CPU fallback 內建**——轉錄自動降到 CPU int8，開跑前先誠實印出預估時間
-    （一小時的課會從幾分鐘變成幾小時）。OCR 快篩階段本來就對 CPU 友善。
-  - **2–4 GB 的小顯卡等同沒有顯卡。**`large-v3` 級的模型要 ~4.5 GB；GPU 預檢會
-    回報 `GPU_TOO_SMALL` 然後放行走 CPU 路徑。要跑得動請換小模型——
-    `transcribe_video.py ... --device cpu --model small`（或 `medium`）——或改用
-    下面的 `--engine groq`。這種機器請跳過 Stage D（`minicpm-v:8b`）與 Surya OCR；
-    RapidOCR 本來就只用 CPU。
-  - **轉錄外包給雲端 Whisper**——`scripts/groq_asr.py` 把壓縮後的音訊送
-    Groq 的 `whisper-large-v3-turbo`（免費層可用；25 MB 上限自動分段），
-    回傳格式與本機路徑完全相容。先讀它的 docstring：雲端版對中英混講的
-    防崩潰參數全都沒有，而且音訊會離開你的電腦——機密錄音別走這條。
-    `--engine groq` 的行為（不會在你不知道的情況下改走別條路）：
-    - **沒設 `GROQ_API_KEY` 就直接停下**（exit 2），在上傳、解碼之前，並說明去哪拿金鑰；
-      不會改用本機轉錄。
-    - **Groq 呼叫失敗**（網路、額度、請求錯誤）一樣停下並講原因；要退回本機轉錄請明確加
-      `--groq-fallback local`（沒有顯示卡會很慢）。
-    - **結果先存檔、再檢查。**重複偵測器懷疑有崩潰時，逐字稿照 Groq 回傳的內容保留，
-      可疑時段寫進 `transcript.collapses.json` 並印在畫面，請你自己聽那幾段；
-      不會整份丟掉、也不會改在本機重跑。
-  - **沒有 NVIDIA 顯卡、也沒有 ollama**（例如學員的筆電）是支援的設定，只需要一把免費的 Groq 金鑰。
-    `python scripts/route_inputs.py <資料夾> --no-gpu` 會照順序印出整套指令，一路到 HTML 檢視頁：
-    轉錄用 `--engine groq`；投影片那一步用 `vlm_signals.py <out_dir> --vlm-engine none`——
-    不跑任何看圖模型，每張投影片記錄為「未分析」（`skip_reason: vlm_not_run`），筆記只用投影片
-    本身的 OCR／PDF 文字，圖表與示意圖不會有描述。這個選項不會自動啟用；沒加的話，
-    沒有 ollama 的機器會在 Stage D 停下並列出選項。錄音只涵蓋部分投影片時，建投影片用
-    `build_slides_from_pdf.py <out_dir> --audio <錄音檔> --slides-covered 1-6`，其餘頁不會被塞假時間。
-  - **轉錄外包給 Gemini**——`scripts/asr_gemini_primary.py` 以 Gemini 為主文字，
-    本機 breeze25 只負責時間軸、兼當核對人名數字的第二來源（Gemini 是 LLM，會換人名、
-    偶爾和投影片矛盾）。15 段課程片段 Gemini 命中 97–100 % 參考術語，最好的本機模型
-    64–85 %（依類別）；遠場會場錄音 82 % 對 54–60 %。兩條路線由 `gemini_asr.py --via` 決定：
-    - `api`（預設）——用 `GEMINI_API_KEY` 打 REST API，費用記在那把 key。
-    - `agy`——Antigravity CLI 的 headless 模式（僅限 Windows＋WSL Ubuntu），用登入那個 Google 帳號的額度。
-      **先讀 `gemini_asr.py` 裡的服務條款說明。**依 Google AI Developers Forum
-      （2026-10-16）轉述的官方 FAQ：consumer 方案（含 Pro）在第三方 coding agent 裡
-      跑 headless `agy` 不受支援，即使是以本機子程序呼叫官方 binary 也一樣，可能被停權；
-      直接寫的 script 與 CI 則被描述為可以。AI agent 啟動的 script 算不算「直接」
-      沒有定論。請自行確認最新 FAQ；有疑慮就用 `api`。
-    兩條路線音訊都會離開你的電腦——機密錄音別走。設 `LECTURE_LOCAL_ONLY=1`（或
-    `config.yaml` 的 `privacy.local_only: true`），Groq 與 Gemini 路線會在上傳前就結束。
-  - **逐字稿從別處來**——MLX Whisper、雲端 STT、創作者字幕、人工逐字稿：
-    `scripts/import_transcript.py` 把 SRT、WebVTT 或 whisper 格式的 JSON 轉成管線的
-    `transcript.json`（[規格](docs/transcript-contract.md)），Stage 0 直接跳過。
-  - **Apple Silicon** 理論上以 CPU 模式可行（faster-whisper 走 CPU、
-    ollama 原生支援 macOS），或用上面的方式匯入 MLX Whisper 的輸出——合理但未實測；
-    GPU 預檢目前沒有 Apple Silicon 的資源設定。歡迎回報。
-- 選配：ollama + `minicpm-v:8b`（Stage D）、獨立 venv 的 Surya（高品質 OCR）。
-- 要產出 HTML 檢視頁或 PDF 就需要 `pandoc`；之前的階段不需要。
-- 8GB 顯卡上 GPU 階段必須序列化：Whisper 和 VLM 不能同時跑，抽幀也不能和轉錄
-  搶卡。轉錄直接用預設值（只給 `--lang`）：n=15 實測 `--beam-size 10` 召回率反而下降、
-  時間 1.7 倍；加大 beam／batch 只用在防崩潰重跑。
-- **費用：**照預設值，Stage 0–E 在本機跑，只花電費。最後寫筆記的 Stage F 會透過你自己的 agent 或 API 用到 LLM。雲端轉錄（Groq、Gemini）是選用，費用記在你的 key。
+### 步驟 1　裝四個程式
+
+<details open><summary><b>Windows</b></summary>
+
+按「開始」，輸入 `PowerShell`，打開它。一行一行貼上，每行按 Enter，等它跑完再貼下一行。
+第一次會問你同不同意條款，按 `Y`。
+
+```powershell
+winget install Python.Python.3.12
+winget install Git.Git
+winget install Gyan.FFmpeg
+winget install JohnMacFarlane.Pandoc
+```
+
+做完**把視窗關掉，重開一個 PowerShell**，不然它找不到剛裝好的程式。
+</details>
+
+<details><summary><b>Mac，Apple 晶片</b>（M1 以後，macOS 15 以上）</summary>
+
+不確定是哪一種：左上角蘋果選單 → 「關於這台 Mac」，寫 M 開頭是 Apple 晶片，寫 Intel 看下一段。
+
+打開「終端機」。還沒裝過 Homebrew 的話，先照 <https://brew.sh> 首頁那一行安裝，
+裝完把它最後印出的 `Next steps` 那幾行也貼上執行。然後：
+
+```bash
+brew install python@3.12 git ffmpeg pandoc
+```
+</details>
+
+<details><summary><b>Mac，Intel</b>（或 macOS 14 以前的 Mac）</summary>
+
+Homebrew 從 2026 年 9 月起不再提供 Intel 的現成套件，照上一段裝會變成在你的電腦上編譯，要好幾個小時。改用 MacPorts：
+
+1. 打開「終端機」，執行 `xcode-select --install`，在跳出的視窗按「安裝」，等它裝完。
+2. 到 <https://www.macports.org/install.php> 下載符合你 macOS 版本的 `.pkg`，點兩下安裝。
+3. 關掉終端機，重開一個，執行（會問你的電腦密碼，輸入時不會顯示）：
+
+```bash
+sudo port install python312 ffmpeg pandoc
+```
+</details>
+
+### 步驟 2　下載這個工具
+
+<details open><summary><b>Windows</b></summary>
+
+```powershell
+cd ~
+git clone https://github.com/drpwchen/lecture-to-notes
+cd lecture-to-notes
+py -3.12 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt -r requirements-optional.txt
+.venv\Scripts\python scripts/check_setup.py
+```
+</details>
+
+<details><summary><b>Mac</b></summary>
+
+```bash
+cd ~
+git clone https://github.com/drpwchen/lecture-to-notes
+cd lecture-to-notes
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt -r requirements-optional.txt
+.venv/bin/python scripts/check_setup.py
+```
+</details>
+
+安裝套件那行要等幾分鐘。最後一行會檢查電腦：看到「可以開始了」就成功；有 `[!!]` 就照它寫的指令做，再檢查一次。
+（最後若出現 `new release of pip` 的提示，不用理它。）
+
+### 步驟 3　先用附的影片練習一次
+
+`examples/first-run/` 裡有一支 91 秒的英文超音波教學。在同一個視窗輸入 `claude` 打開 Claude Code
+（還沒裝的話看[這篇](https://drpwchen.com/posts/getting-started/)），貼上：
+
+> 請讀 SKILL.md，把 examples/first-run 裡的課程整理成筆記網頁。講者說英文，錄音沒有病人資料。筆記用繁體中文。先跑 scripts/check_setup.py 和 scripts/route_inputs.py，照印出來的順序做，做完核對一遍筆記和投影片，再告訴我網頁檔在哪裡。
+
+它執行指令前會問你同不同意，按同意即可。第一次會下載 0.5 GB 的語音模型。
+成品在 `examples/first-run/_lecture/影片筆記整合.html`，點兩下用瀏覽器打開：點任何一條筆記，影片會跳到那一秒。
+
+### 步驟 4　換成你自己的課
+
+1. 開一個新資料夾，把同一堂課的檔案都放進去：影片、錄音、講義 PDF、投影片照片都可以。PowerPoint 要先另存成 PDF。
+2. 把步驟 3 那段話的資料夾換成你的，語言改成中文、英文或中英夾雜。**語言選錯，逐字稿會整份不能用。**
+
+想先看它打算做什麼，或想自己一步一步跑：
+
+```powershell
+.venv\Scripts\python scripts/route_inputs.py "你的資料夾"
+```
+
+（Mac 把開頭換成 `.venv/bin/python`。）它只印出計畫和指令，不會執行。轉錄到整理投影片可以自己跑，寫筆記那兩步要 AI。
+
+### 中文課、電腦沒有 NVIDIA 顯示卡
+
+這種電腦預設用小的語音模型，英文夠用，**中文錯字會很多**。兩個選擇：
+
+- **錄音沒有病人資料**：用 Groq（免費）。到 <https://console.groq.com/keys> 申請金鑰，打開 Claude Code **之前**，在同一個視窗輸入
+  `$env:GROQ_API_KEY = "你的金鑰"`（Mac：`export GROQ_API_KEY=你的金鑰`）。錄音會上傳到 Groq，又快又準。金鑰不要貼進 AI 對話。
+- **錄音要留在電腦裡**：跟 Claude 說「轉錄用 --model medium」。多下載 1.5 GB，慢約三倍，比小模型準，仍要自己核對。
+
+### 卡住時
+
+| 看到什麼 | 怎麼辦 |
+|---|---|
+| `winget`、`git`、`py`、`ffmpeg` 找不到 | 關掉視窗重開一個。還是不行就重跑步驟 1 那一行 |
+| `No matching distribution found for rapidocr-onnxruntime` | Python 不是 3.12。刪掉 `.venv` 資料夾，重做步驟 2，第一行要用 `py -3.12`（Mac 是 `python3.12`） |
+| `找不到套件`、`No module named …` | 指令開頭要用 `.venv\Scripts\python`（Mac：`.venv/bin/python`） |
+| 模型下載失敗 | 醫院網路常會擋，改用手機熱點再跑一次，會接著下載 |
+| 看起來停住了 | 轉錄時每 20 秒左右會印一次進度。沒有顯示卡時，一小時的課要跑一小時上下 |
+| 其他 | 跑 `check_setup.py`，把畫面整段貼給 Claude，請它幫你修 |
 
 ## 什麼會離開你的電腦
 
@@ -108,18 +166,26 @@ LLM 只在最後一步負責寫，而且只能根據前面產生的證據寫。
 它擋不了 Stage F：那是你的 agent，不是這裡的腳本。任何階段都不會自行從本機退回雲端。
 安裝套件與下載模型會連網，但不會送出你的教材。
 
-## 快速開始
+## 起心動念
+
+從以前就覺得復健科的課程很難做筆記——特別是徒手治療、超音波影像這種，知識
+藏在「動作」裡，要有影片才學得起來。所以很多復健科的課，現場都是滿滿的腳架，
+大家錄回去打算配飯複習。但實際上，幾小時的影片根本不會回去看完。
+
+有了 AI 之後，原本的思路是教它精準截圖，把影片塞回傳統「文字＋圖片」的筆記
+形式。後來想通了：筆記不必拘泥於那個形狀。直接做成一個網頁，把影片跟逐字稿
+對上，想看哪段就跳到哪段——畢竟真正想知道的，是動態下到底怎麼操作！於是變成
+現在的形式：總整理拿來讀、逐字稿拿來驗證、影片永遠在一鍵之外。
+
+## 熟悉命令列的人
 
 ```bash
-git clone https://github.com/drpwchen/lecture-to-notes
-cd lecture-to-notes
-
-pip install -r requirements.txt
-pip install -r requirements-optional.txt
-cp config.example.yaml config.yaml
-
-python scripts/route_inputs.py /path/to/素材資料夾
+python scripts/route_inputs.py /path/to/素材資料夾          # 只印計畫；--why 附上每一步的理由
 ```
+
+它會照這台電腦決定怎麼跑：沒有可用的 NVIDIA 顯示卡就改用處理器（設了 `GROQ_API_KEY` 則用 Groq）、不跑看圖模型。
+`--gpu`、`--no-gpu`、`--asr groq|cpu` 可以自己指定。設定檔不是必要的；要改預設值再 `cp config.example.yaml config.yaml`。
+有顯示卡的話可以加裝 [ollama](https://ollama.com) 並 `ollama pull minicpm-v:8b`，讓本機模型先看過投影片。
 
 給 agent／workflow 引擎用的話加 `--json`：每一步都附 argv 陣列（不經 shell 解析），
 以及 `network`、`gpu`、`reads`／`writes`，和需要人先填的 `<LANG>` 這類
@@ -152,7 +218,7 @@ python scripts/route_inputs.py /path/to/素材資料夾
 - **一打開就知道從哪開始**：第一個按鈕是「從第 1 段開始看」，下次打開變成「繼續看」；
   每段結尾有「下一段」，按標題打開段落清單，也可以「只看截圖」快速複習。
 - **離線可分享**：一個 `.html` 加一個素材資料夾（瀏覽器可播的影片、
-  友善命名的投影片、markdown 與 PDF 副本）。不用架伺服器，把資料夾傳給
+  友善命名的投影片、markdown 副本）。不用架伺服器，把資料夾傳給
   對方，點兩下就能看。`--compress` 可產生較小的 H.264 分享包。
 - **筆記內容一律當資料，不當網頁碼**：逐字稿、投影片 OCR、整理稿的文字都先過
   HTML 白名單（逐字稿裡講到 `<script>`，頁面上就顯示這幾個字）；內嵌的時間軸 JSON
@@ -187,10 +253,9 @@ HTML 檢視頁是閱讀介面；**markdown 才是儲存格式**，所有內容�
   任何放 markdown 的資料夾都行）。
 - 檢視頁的素材資料夾裡有 `markdown/`，收錄每段逐字稿與總整理的副本，
   wikilink 都改寫好了——**整個資料夾直接當 Obsidian vault 打開**，
-  跟網頁同一份內容，在你平常的筆記流程裡可讀可搜。另附 PDF 副本。
+  跟網頁同一份內容，在你平常的筆記流程裡可讀可搜。
 
-所以同一堂課會有三種耐放的形態：同步網頁拿來研讀、markdown 進知識庫、
-PDF 給誰都能開。
+所以同一堂課有兩種耐放的形態：同步網頁拿來研讀、markdown 進知識庫。
 
 ## 讓演講可以被搜尋（選用）
 
@@ -268,10 +333,76 @@ OCR 兩階段（RapidOCR 快篩 → Surya 精讀）、本地 VLM 判讀投影片
 交叉相關「量測」實際偏移。兩者差超過 5 秒就標 `"conflict": true` 交給人判斷，
 絕不自動修正。這擋掉的是那種 44 分鐘錯位、但輸出看起來完全正常的災難。
 
+## 環境需求
+
+- Windows 11 實測（NVIDIA RTX 3070 Ti 8GB，以及關掉顯示卡只用處理器）。macOS（Apple 晶片與 Intel）與 Linux 由自動測試安裝並跑完練習影片，沒有人在實機上長期使用。
+- Python 3.12（不要用 3.13 以上：OCR 套件 `rapidocr-onnxruntime` 不支援）、`ffmpeg` 與 `ffprobe` 必須在 PATH。
+- **NVIDIA GPU（8GB 以上）是快速路徑，不是硬需求。**Windows 上還要 `pip install -r requirements-nvidia.txt`
+  （CUDA 運算元件，約 600 MB），少了它會自動改用處理器並告訴你。沒有顯示卡的話：
+  - **CPU fallback 內建**——轉錄自動降到 CPU int8，開跑前先誠實印出預估時間
+    （用小模型，一小時的課約 30 到 90 分鐘）。OCR 快篩階段本來就對 CPU 友善。
+  - **2–4 GB 的小顯卡等同沒有顯卡。**`large-v3` 級的模型要 ~4.5 GB；GPU 預檢會
+    回報 `GPU_TOO_SMALL` 然後放行走 CPU 路徑。要跑得動請換小模型——
+    `transcribe_video.py ... --device cpu --model small`（或 `medium`）——或改用
+    下面的 `--engine groq`。這種機器請跳過 Stage D（`minicpm-v:8b`）與 Surya OCR；
+    RapidOCR 本來就只用 CPU。
+  - **轉錄外包給雲端 Whisper**——`scripts/groq_asr.py` 把壓縮後的音訊送
+    Groq 的 `whisper-large-v3-turbo`（免費層可用；25 MB 上限自動分段），
+    回傳格式與本機路徑完全相容。先讀它的 docstring：雲端版對中英混講的
+    防崩潰參數全都沒有，而且音訊會離開你的電腦——機密錄音別走這條。
+    `--engine groq` 的行為（不會在你不知道的情況下改走別條路）：
+    - **沒設 `GROQ_API_KEY` 就直接停下**（exit 2），在上傳、解碼之前，並說明去哪拿金鑰；
+      不會改用本機轉錄。
+    - **Groq 呼叫失敗**（網路、額度、請求錯誤）一樣停下並講原因；要退回本機轉錄請明確加
+      `--groq-fallback local`（沒有顯示卡會很慢）。
+    - **結果先存檔、再檢查。**重複偵測器懷疑有崩潰時，逐字稿照 Groq 回傳的內容保留，
+      可疑時段寫進 `transcript.collapses.json` 並印在畫面，請你自己聽那幾段；
+      不會整份丟掉、也不會改在本機重跑。
+  - **沒有 NVIDIA 顯卡、也沒有 ollama**（例如學員的筆電）是支援的設定，不需要任何金鑰。
+    `python scripts/route_inputs.py <資料夾>` 會照順序印出整套指令，一路到 HTML 檢視頁：
+    轉錄用 CPU 小模型（有 Groq 金鑰時用 `--engine groq`）；投影片那一步用 `vlm_signals.py <out_dir> --vlm-engine none`——
+    不跑任何看圖模型，每張投影片記錄為「未分析」（`skip_reason: vlm_not_run`），筆記只用投影片
+    本身的 OCR／PDF 文字，圖表與示意圖不會有描述。計畫裡會寫明這個選項；自己跑又沒加的話，
+    沒有 ollama 的機器會在 Stage D 停下並列出選項。錄音只涵蓋部分投影片時，建投影片用
+    `build_slides_from_pdf.py <out_dir> --audio <錄音檔> --slides-covered 1-6`，其餘頁不會被塞假時間。
+  - **轉錄外包給 Gemini**——`scripts/asr_gemini_primary.py` 以 Gemini 為主文字，
+    本機 breeze25 只負責時間軸、兼當核對人名數字的第二來源（Gemini 是 LLM，會換人名、
+    偶爾和投影片矛盾）。15 段課程片段 Gemini 命中 97–100 % 參考術語，最好的本機模型
+    64–85 %（依類別）；遠場會場錄音 82 % 對 54–60 %。兩條路線由 `gemini_asr.py --via` 決定：
+    - `api`（預設）——用 `GEMINI_API_KEY` 打 REST API，費用記在那把 key。
+    - `agy`——Antigravity CLI 的 headless 模式（僅限 Windows＋WSL Ubuntu），用登入那個 Google 帳號的額度。
+      **先讀 `gemini_asr.py` 裡的服務條款說明。**依 Google AI Developers Forum
+      （2026-10-16）轉述的官方 FAQ：consumer 方案（含 Pro）在第三方 coding agent 裡
+      跑 headless `agy` 不受支援，即使是以本機子程序呼叫官方 binary 也一樣，可能被停權；
+      直接寫的 script 與 CI 則被描述為可以。AI agent 啟動的 script 算不算「直接」
+      沒有定論。請自行確認最新 FAQ；有疑慮就用 `api`。
+    兩條路線音訊都會離開你的電腦——機密錄音別走。設 `LECTURE_LOCAL_ONLY=1`（或
+    `config.yaml` 的 `privacy.local_only: true`），Groq 與 Gemini 路線會在上傳前就結束。
+  - **逐字稿從別處來**——MLX Whisper、雲端 STT、創作者字幕、人工逐字稿：
+    `scripts/import_transcript.py` 把 SRT、WebVTT 或 whisper 格式的 JSON 轉成管線的
+    `transcript.json`（[規格](docs/transcript-contract.md)），Stage 0 直接跳過。
+  - **Mac（Apple 晶片與 Intel）** 都用處理器跑（faster-whisper 不支援 Apple 的 GPU），
+    也可以用上面的方式匯入 MLX Whisper 的輸出（未實測）。歡迎回報。
+- 選配：ollama + `minicpm-v:8b`（Stage D）、獨立 venv 的 Surya（高品質 OCR）。
+- 要產出 HTML 檢視頁或 PDF 就需要 `pandoc`；之前的階段不需要。
+- 8GB 顯卡上 GPU 階段必須序列化：Whisper 和 VLM 不能同時跑，抽幀也不能和轉錄
+  搶卡。轉錄直接用預設值（只給 `--lang`）：n=15 實測 `--beam-size 10` 召回率反而下降、
+  時間 1.7 倍；加大 beam／batch 只用在防崩潰重跑。
+- **費用：**照預設值，Stage 0–E 在本機跑，只花電費。最後寫筆記的 Stage F 會透過你自己的 agent 或 API 用到 LLM。雲端轉錄（Groq、Gemini）是選用，費用記在你的 key。
+
+## 更新
+
+GitHub 上有新版時，`route_inputs.py` 和 `transcribe_video.py` 跑完會多印一行提醒。檢查一天最多一次，只向 GitHub
+查版本號，不送任何你的資料；`LTN_UPDATE_CHECK=0` 可以關掉。
+
+要更新就對 Claude 說 **「幫我更新 lecture-to-notes」**。它該做的是：在這個資料夾 `git pull`，用 `.venv` 裡的 Python 重裝
+`requirements.txt` 和 `requirements-optional.txt`，再讀 [`CHANGELOG.md`](CHANGELOG.md) 告訴你改了什麼。
+
 ## 限制
 
-- 只在 Windows 11＋一張 8 GB NVIDIA 顯卡上測過；Linux、macOS、Apple Silicon 都沒測。
-- 沒有 GPU 也能跑，但很慢（一堂課要數小時）。
+- 主要在 Windows 11 上使用；macOS 與 Linux 只有自動測試。
+- 沒有顯示卡時用小模型，中文錯字明顯偏多（見[第一次使用](#中文課電腦沒有-nvidia-顯示卡)）。
+- 只有錄音加 PDF 時，頁面的時間是用講到的字推算的，講者跳頁或沒唸到頁面上的字就會不準；有影片就把影片一起放進去。
 - 8 GB 顯卡上 GPU 階段要一個一個跑（Whisper 與 VLM 不能同時）。
 - 逐字稿不會被自動修正，只標記可疑字詞；人名與數字仍要人工核對。
 - 雲端轉錄（Groq、Gemini）只適合非機密錄音：音訊會[離開你的電腦](#什麼會離開你的電腦)。

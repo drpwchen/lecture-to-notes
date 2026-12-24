@@ -47,6 +47,8 @@ GROQ_ENDPOINT = "https://api.groq.com/openai/v1/audio/transcriptions"
 GROQ_MODEL = "whisper-large-v3-turbo"
 SIZE_CAP_BYTES = 24 * 1024 * 1024  # stay under Groq's 25 MB with headroom
 CHUNK_SECONDS = 20 * 60            # 20 min @ 64 kbps mono = 9.6 MB
+from _common import say  # noqa: E402
+
 PARTS_NAME = "transcript.groq_parts.json"   # finished chunks of an unfinished upload
 MAX_429_RETRIES = 5
 MAX_WAIT_S = 15 * 60               # a longer Retry-After stops the run instead of hanging it
@@ -57,7 +59,14 @@ class GroqKeyMissing(RuntimeError):
     the cloud engine and has not set it up, so say so and stop."""
 
 
-KEY_MISSING_MESSAGE = (
+KEY_MISSING_MESSAGE = say(
+    "錯誤：用 Groq 轉錄需要金鑰，現在沒有設定。\n"
+    "  1. 到 https://console.groq.com/keys 免費申請（gsk_ 開頭）。\n"
+    "  2. 在這個視窗設定，再跑一次同樣的指令：\n"
+    "       Windows：$env:GROQ_API_KEY = 'gsk_...'\n"
+    "       Mac：    export GROQ_API_KEY=gsk_...\n"
+    "  不想上傳錄音：拿掉 --engine groq，改加 --device cpu --model small，就在這台電腦轉錄。\n"
+    "  目前什麼都還沒有上傳。",
     "ERROR: --engine groq needs a Groq API key and none is set.\n"
     "  1. Get a free key at https://console.groq.com/keys (it starts with gsk_).\n"
     "  2. Set it for this terminal, then run the same command again:\n"

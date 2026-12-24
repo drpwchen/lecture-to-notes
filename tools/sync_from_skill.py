@@ -170,6 +170,33 @@ def t_data_gitignore(_text: str) -> str:
     return _DATA_GITIGNORE
 
 
+# Update check (repo-only scripts/_update_check.py): the public entry scripts tell a
+# git-clone user, in code, when a newer release exists. Upstream (the author's own
+# skill) has no such hook, so it is added here on every sync.
+_UPD_ROUTE = re.compile(r'\nif __name__ == "__main__":\n    main\(\)\n\Z')
+_UPD_ROUTE_NEW = (
+    '\nif __name__ == "__main__":\n'
+    '    import _update_check  # repo-only; prints one line when a newer release exists\n'
+    '    _update_check.register()\n'
+    '    main()\n'
+)
+_UPD_TRANSCRIBE = re.compile(r'\nif __name__ == "__main__":\n    rc = main\(\)\n')
+_UPD_TRANSCRIBE_NEW = (
+    '\nif __name__ == "__main__":\n'
+    '    rc = main()\n'
+    '    import _update_check  # repo-only; prints one line when a newer release exists\n'
+    '    _update_check.run()  # explicit: the os._exit below skips atexit\n'
+)
+
+
+def t_update_route(text: str) -> str:
+    return _sub_once(_UPD_ROUTE, _UPD_ROUTE_NEW, text, "route_inputs __main__ block")
+
+
+def t_update_transcribe(text: str) -> str:
+    return _sub_once(_UPD_TRANSCRIBE, _UPD_TRANSCRIBE_NEW, text, "transcribe_video __main__ block")
+
+
 # --------------------------------------------------------------------------
 # Manifest
 # --------------------------------------------------------------------------
@@ -198,6 +225,8 @@ FILES: list[tuple[str, str, object]] = [
     ("scripts/_paths.py", "scripts/_paths.py", None),
     ("scripts/export_web.py", "scripts/export_web.py", None),
     ("scripts/ocr_slides.py", "scripts/ocr_slides.py", None),
+    ("scripts/route_inputs.py", "scripts/route_inputs.py", t_update_route),
+    ("scripts/transcribe_video.py", "scripts/transcribe_video.py", t_update_transcribe),
 ]
 
 GLOBS: list[tuple[str, str, str]] = [
@@ -222,6 +251,7 @@ NEVER = {
     "scripts/.gitignore",       # merged into the root .gitignore instead
     "reference/decisions-private.md",  # run-by-run evidence: recording names, local routes
     "publish-denylist.txt",     # name patterns for the leak scan; naming them would publish them
+    "scripts/_update_check.py", # repo-only (update notice); an upstream file of that name must not overwrite it
 }
 
 # Repo-authored files that shadow a skill file of the same path. The skill copy

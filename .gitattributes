@@ -5,3 +5,6 @@
 # Long wordlists: don't try to diff them.
 data/real_words.txt    -diff
 data/real_acronyms.txt -diff
+
+# Practice clip: never touch its bytes.
+*.mp4 binary

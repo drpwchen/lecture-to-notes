@@ -82,7 +82,7 @@ but is idle — proceed and log), `2` blocked. Emits
 | `--lang` | ==none — required== | no default on purpose; wrong language = catastrophic collapse |
 | `--language` / `-l` | none | legacy alias kept for old invocations |
 | `--output-dir` / `-o` | the media file's own directory | |
-| `--model` | `breeze25` | alias from `config.yaml models.aliases`, or any path / HF hub name |
+| `--model` | automatic | `breeze25` where its local dir exists, else `large-v3` (card with ≥5.5 GB) or `small` (processor). Alias from `config.yaml models.aliases`, or any path / HF hub name |
 | `--compute-type` | `float16` | |
 | `--device` | `auto` | `auto` tries CUDA and drops to CPU int8 when CUDA is missing **or the model does not fit the card** (load-time OOM); `cpu` skips the CUDA attempt (2–4 GB cards: pair with `--model small`/`medium`, `large-v3` on CPU is hours per hour of audio); `cuda` never falls back. The CPU choice is exported as `LECTURE_ASR_DEVICE=cpu` so the collapse-retry child does not OOM again. |
 | `--beam-size` | `5` | ==keep 5 on a first pass==: 10 lost recall (604 vs 649 real terms) at 1.7× time in the 2026-07-12 n=15 sweep; 10 is for the anti-collapse retry only |
@@ -98,8 +98,8 @@ but is idle — proceed and log), `2` blocked. Emits
 **Models.** `breeze25` is the default alias and resolves through
 `models.aliases` in `config.yaml`, which expands `{whisper_model_dir}` from
 `paths.whisper_model_dir` or `LECTURE_WHISPER_MODEL_DIR`. On a machine with no
-local model directory that alias is unusable — pass `--model large-v3`, which
-faster-whisper downloads from the hub. `config.example.yaml` ships
+local model directory the default becomes `large-v3` or `small`, which
+faster-whisper downloads from the hub; asking for `breeze25` there stops with the fix. `config.example.yaml` ships
 `whisper_model_dir: ''`; a concrete path is one machine's local value, never a
 shipped default.
 
@@ -188,16 +188,20 @@ longer deletes the range it was meant to repair, and merging is idempotent.
 
 ## Stage A — frame extraction {#stage-a}
 
-`extract_slides.py <video_path> [--output-dir DIR] [--interval 15]
+`extract_slides.py <video_path> [--output-dir DIR] [--interval 5]
 [--hash-threshold 40] [--group-drift-threshold N] [--ffmpeg-timeout 600]`
 
-Samples at `fps=1/interval` and phash-dedupes adjacent near-identical frames on a
+Samples at `fps=1/interval:round=up` and phash-dedupes adjacent near-identical frames on a
 center crop (ignores letterbox / projector borders). Outputs
 `slides/frame_NNNN.jpg` + `slides/timestamps.json`.
 
 ==Frame timestamps start at t=0, not at t=interval== — ffmpeg's first sampled
 frame is the one at zero. The old assumption shifted every slide +15 s and
 mis-grounded every Path A run; see `decisions.md#frame-timestamp-offset`.
+`round=up` is what makes frame N show second N×interval: with ffmpeg's default rounding
+each picture came from half an interval later than its label.
+Continuous motion (a demonstration, a scan) is thinned to one frame per 15 s after
+sampling, so the 5 s interval catches quick slides without flooding Stage D.
 
 `--group-drift-threshold` bounds chained dedup so an animated build-up sequence
 cannot collapse dozens of genuinely different frames into one. `--ffmpeg-timeout`
@@ -241,6 +245,12 @@ and `no_audio: true` rather than an invented time. Stage E gives a `no_audio` sl
 transcript segments and all-zero speaker scores, the L1 draft lists it after the
 recording, and the viewer's slide search leaves it out. `--audio FILE` measures the length
 with ffprobe.
+
+The even spread is a placeholder (`time_basis: even`). Stage E runs `page_times.py`, which
+splits the transcript into one stretch per page, in page order, by shared words, and sets
+`time_basis: speech`. On three real lectures (11 to 23 slides in 12 minutes) the right page
+was up 61 to 76 % of the time, against 16 to 44 % for the even spread. It assumes the speaker
+follows the page order. With too few shared words it keeps the spread and warns.
 
 Consumes `pdf_text.json` (both historical schemas) and emits `slides_raw.json` +
 `slides_dedup.json` with every page canonical, so Stage D/E run unchanged.
@@ -310,6 +320,9 @@ with a larger `--pad`, or accept the loss.
 Merges an adjacent frame into the next when its `quick_text` is a subset of the
 next's (overlap ≥ `--text-threshold`) OR layout similarity (fused SSIM +
 histogram) exceeds `--layout-threshold`, within `--max-gap-seconds`.
+Layout similarity cannot merge two frames that both carry text and whose texts disagree:
+slides of one template look alike, and distinct ones used to be lost
+(`dedup.kept_apart_by_text`). The kept frame is the last one holding nearly all the text.
 `--max-span-seconds` caps how long a single merged group may run — use it on
 static-screen footage where a group would otherwise swallow minutes.
 

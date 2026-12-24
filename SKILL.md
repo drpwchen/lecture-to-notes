@@ -73,6 +73,10 @@ page is the map; detail lives in `reference/`, one topic per file.
 
 ## Input types and routing
 
+First time on a computer: run `scripts/check_setup.py`; it names every missing piece and
+the command that installs it. Run every script with the Python of the `.venv` folder in
+this directory when there is one.
+
 ==Start here. `route_inputs.py` is the front door== — it classifies a folder and
 prints the ordered commands plus the questions a human must answer. It is
 plan-only: it never runs anything and never writes a file.
@@ -154,8 +158,10 @@ transcribes locally), and a Groq failure stops too unless `--groq-fallback local
 A long recording goes up in ~20-min
 chunks and finished ones are saved: after a failure, run the same command again and only
 the missing chunks are sent. A suspected collapse in Groq's result is kept and listed in
-`transcript.collapses.json`; it is not redone locally. Default model alias is `breeze25` (needs a local model dir); on a
-machine without one, pass `--model large-v3`, which faster-whisper downloads.
+`transcript.collapses.json`; it is not redone locally. The default model is `breeze25` where a local model dir is
+configured; otherwise the script picks `large-v3` (card with 5.5 GB or more) or `small`
+(processor) and downloads it. `small` is weak on Mandarin: say so to the user, and offer
+`--model medium` or Groq.
 Recordings over ~30 min go through the chunked runner instead.
 → `reference/pipeline.md#transcription`
 
@@ -208,7 +214,7 @@ Audio pre-processing (band-pass, denoise, loudnorm, WPE) measured flat — don't
 ### Step 5 — Stage A: frame extraction (Path A only)
 
 ```bash
-python <skill-dir>/scripts/extract_slides.py "<video>" --output-dir "$OUT_DIR" --interval 15
+python <skill-dir>/scripts/extract_slides.py "<video>" --output-dir "$OUT_DIR"
 ```
 Writes `slides/frame_NNNN.jpg` + `slides/timestamps.json`, phash-deduping adjacent
 near-identical frames. Path B/B-images skip this. → `reference/pipeline.md#stage-a`
@@ -228,6 +234,8 @@ python <skill-dir>/scripts/render_pdf.py "<deck.pdf>" -o "$OUT_DIR"      # pdf_t
 python <skill-dir>/scripts/build_slides_from_pdf.py    "$OUT_DIR"   [--audio <recording> [--slides-covered N|A-B]]
 python <skill-dir>/scripts/build_slides_from_images.py "<img_dir>" -o "$OUT_DIR" [--audio-duration-sec N]
 ```
+Page times from these bridges are placeholders; Stage E places the pages by the words
+spoken and marks them `time_basis: speech` (an estimate) or `even` (do not cite).
 Either bridge emits `slides_raw.json` + `slides_dedup.json` directly, replacing
 Steps 5–7. → `reference/pipeline.md#path-b`
 
@@ -236,8 +244,8 @@ Steps 5–7. → `reference/pipeline.md#path-b`
 ```bash
 python <skill-dir>/scripts/dedup_semantic.py "$OUT_DIR"
 ```
-Merges adjacent frames by text-subset or layout similarity, marks
-`dedup.is_canonical`. Output `slides_dedup.json`.
+Merges adjacent frames by text-subset or layout similarity (never two frames whose
+texts disagree), marks `dedup.is_canonical` and prints what it merged. Output `slides_dedup.json`.
 → `reference/pipeline.md#stage-c`
 
 ### Step 8 — Stage B2: high-quality OCR (Surya)
@@ -428,7 +436,9 @@ rather than less output (`reference/decisions.md#optional-dependency-degradation
 ├── data/       real_words.txt, real_acronyms.txt   (regenerated, not committed)
 ├── ocr_bench/  engine benchmark harness (bring your own fixtures)
 └── scripts/
+    ├── check_setup.py            is this computer ready? what is missing, how to install it
     ├── route_inputs.py           front door — classifies material, prints the plan
+    ├── page_times.py             PDF pages -> recording time, by the words spoken (used by Stage E)
     ├── transcribe_video.py  retranscribe_segment.py  gpu_check.py  groq_asr.py  gemini_asr.py
     ├── import_transcript.py      external SRT / VTT / JSON -> transcript.json
     ├── provenance.py             provenance.json record + `verify <dir>`

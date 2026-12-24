@@ -257,6 +257,9 @@ def main():
                                                "n_removed": len(removed),
                                                "n_missing_tier12": len(missing)})
     print(f"-> {dst}")
+    if not args.in_place:
+        print("NOTE: finalize_to_vault.py reads note_draft.md, not this copy. Run this again with "
+              "--in-place before it.")
 
 
 if __name__ == "__main__":

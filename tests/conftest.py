@@ -9,3 +9,10 @@ FIXTURES = os.path.join(REPO, "tests", "fixtures")
 
 if SCRIPTS not in sys.path:
     sys.path.insert(0, SCRIPTS)
+
+# No update check (a GitHub request) from scripts the tests run; test_update_check
+# turns it back on against a local fake server.
+os.environ["LTN_UPDATE_CHECK"] = "0"
+
+# Messages for people follow the computer's language; the tests read the English ones.
+os.environ["LTN_LANG"] = "en"

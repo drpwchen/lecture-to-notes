@@ -345,6 +345,15 @@ def resolve_course_root(manifest, manifest_path, course):
     """
     recorded = manifest.get("path", "") or ""
     wanted = [c.get("src") for c in (manifest.get("clips") or []) if c.get("src")]
+    here = os.path.abspath(course)
+    # A copied or moved lecture folder that brought its recording along: the recorded path
+    # still names the ORIGINAL folder, and using it moved the recording out of there and
+    # overwrote its page.
+    if recorded and os.path.abspath(recorded) != here and any(
+            os.path.isfile(os.path.join(here, fn)) for fn in wanted if not os.path.isabs(fn)):
+        print(f"[course-root] this folder holds the recording itself; using {here}, "
+              f"not the recorded {recorded!r}")
+        return here
     candidates = [(recorded, "manifest path")]
     for path, why in ((os.path.dirname(os.path.abspath(manifest_path)), "manifest's own directory"),
                       (os.path.abspath(course), "course directory")):
@@ -1034,6 +1043,8 @@ def build_slide_blocks():
         if not src or not name:
             continue
         gpath = os.path.join(COURSE, "clips", name, "slides_grounded.json")
+        if not os.path.isfile(gpath) and len(MANIFEST["clips"]) == 1:
+            gpath = os.path.join(COURSE, "slides_grounded.json")     # a single talk keeps it at the top
         if not os.path.isfile(gpath):
             continue
         try:

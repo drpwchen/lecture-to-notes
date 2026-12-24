@@ -9,7 +9,7 @@ Instead: capture a frame every N seconds, then deduplicate using
 perceptual hash on the CENTER-CROPPED image (ignoring dark borders).
 
 Usage:
-    python extract_slides.py <video_path> [--output-dir DIR] [--interval 15]
+    python extract_slides.py <video_path> [--output-dir DIR] [--interval 5]
                              [--hash-threshold 40] [--group-drift-threshold N]
 
 Outputs:
@@ -41,6 +41,10 @@ except ImportError:  # running the file from another cwd without scripts/ on pat
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from _common import contained_path, die_on_unsafe_path, fmt_hms, require_binaries
 
+# Where the picture changes at every sample, keep one frame per this many seconds.
+MOVING_KEEP_S = 15
+MOVING_RUN = 4
+
 # Files this script itself creates inside slides/. Anything else in there was put
 # there by a human or another tool (e.g. crop_multiup_pdf.py's slide_*.jpg) and
 # must never be deleted by a rerun.
@@ -61,12 +65,16 @@ def frame_num_of(name):
 def frame_timestamp(frame_num, interval):
     """Seconds into the video for ffmpeg's Nth output frame.
 
-    ffmpeg's ``fps=1/interval`` filter emits its FIRST frame at t=0 (it samples
-    the stream from the start, it does not wait one period), and the image2
-    muxer numbers output files from 1. So frame_0001 is t=0, frame_0002 is
-    t=interval, and in general:
+    The image2 muxer numbers output files from 1 and the first sampled frame is
+    the one at zero, so frame_0001 is t=0, frame_0002 is t=interval, and in
+    general:
 
         t = (frame_num - 1) * interval
+
+    ==This only holds with ``round=up`` in the fps filter== (see sample_filter).
+    ffmpeg's default, ``round=near``, hands out the picture from HALF AN INTERVAL
+    LATER: with ``fps=1/15`` the file for t=45 showed the screen at t=52, so every
+    figure of a video-only lecture sat about 7 s away from its own time code.
 
     The pre-2026-08-02 code used ``frame_num * interval``, which shifted every
     slide timestamp one full interval late (+15s at the default) and mis-aligned
@@ -123,11 +131,16 @@ def probe_duration(video_path):
         return None
 
 
+def sample_filter(interval):
+    """fps filter whose Nth frame is the picture on screen at (N-1)*interval."""
+    return f"fps=1/{interval}:round=up"
+
+
 def extract_frames(video_path, slides_dir, interval, timeout_s):
     """Extract frames at regular intervals using ffmpeg."""
     cmd = [
         "ffmpeg", "-y", "-i", video_path,
-        "-vf", f"fps=1/{interval}",
+        "-vf", sample_filter(interval),
         "-q:v", "2",
         os.path.join(slides_dir, "frame_%04d.jpg")
     ]
@@ -193,6 +206,37 @@ def hamming(h1, h2):
     return sum(c1 != c2 for c1, c2 in zip(h1, h2))
 
 
+def thin_moving(groups, interval, every_s=MOVING_KEEP_S):
+    """Keep one frame per ``every_s`` where the picture never holds still.
+
+    A slide, even one shown for five seconds, sits between groups that hold still.
+    Live footage (a scan, a hands-on demo, a camera on the speaker) makes every
+    sample a group of its own; keeping all of them would triple the work of the later
+    stages for near-identical pictures. Only runs of MOVING_RUN or more such one-frame
+    groups are thinned. Dropped frames are folded into the frame kept before them.
+    """
+    step = max(1, round(every_s / interval))
+    if step == 1:
+        return groups
+    out, i = [], 0
+    while i < len(groups):
+        j = i
+        while j < len(groups) and len(groups[j]) == 1:
+            j += 1
+        if j - i >= MOVING_RUN:
+            run = [g[0] for g in groups[i:j]]
+            # the first index of a chunk is the picture that is kept
+            out += [run[k:k + step][::-1] for k in range(0, len(run), step)]
+            i = j
+        elif j > i:
+            out += groups[i:j]
+            i = j
+        else:
+            out.append(groups[i])
+            i += 1
+    return out
+
+
 def dedup_frames(frame_files, slides_dir, interval, threshold=40,
                  drift_threshold=None):
     """Group consecutive similar frames, keep the last of each group.
@@ -222,11 +266,12 @@ def dedup_frames(frame_files, slides_dir, interval, threshold=40,
             groups.append(current_group)
             current_group = [i]
     groups.append(current_group)
+    groups = thin_moving(groups, interval)
 
     unique_slides = []
     for g in groups:
-        last_num = frame_num_of(frame_files[g[-1]])
-        first_num = frame_num_of(frame_files[g[0]])
+        last_num = max(frame_num_of(frame_files[k]) for k in g)
+        first_num = min(frame_num_of(frame_files[k]) for k in g)
         ts = frame_timestamp(last_num, interval)
         first_ts = frame_timestamp(first_num, interval)
         unique_slides.append({
@@ -246,8 +291,9 @@ def main():
     parser = argparse.ArgumentParser(description="Stage A: extract slides from video")
     parser.add_argument("video_path", help="Path to video file")
     parser.add_argument("--output-dir", "-o", default=None, help="Output directory")
-    parser.add_argument("--interval", "-i", type=int, default=15,
-                        help="Frame extraction interval in seconds (default: 15)")
+    parser.add_argument("--interval", "-i", type=int, default=5,
+                        help="Look at the picture every N seconds (default: 5). 15, the old "
+                             "default, never saw a slide that was up for less than that")
     parser.add_argument("--hash-threshold", type=int, default=40,
                         help="Hamming distance threshold for consecutive-frame dedup "
                              "(default: 40, out of 1024 bits)")
