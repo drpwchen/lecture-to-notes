@@ -191,14 +191,14 @@ def bring_into_course(course, src):
 
 
 def slice_l2(transcript, start, end):
-    """Transcript entries in [start,end) -> bullets grouped in 30 s buckets."""
+    """Transcript entries in [start,end) -> bullets grouped in 30 s buckets, each timed by
+    its first words. (The bucket's own round time could lie before the segment starts.)"""
     buckets = {}
     for t in transcript:
         if start <= t["start"] < end and t.get("text", "").strip():
-            b = int(t["start"] // 30) * 30
-            buckets.setdefault(b, []).append(t["text"].strip())
-    return [f"- `(V1 {fmt_mmss(b)})` " + " ".join(txts)
-            for b, txts in sorted(buckets.items())]
+            buckets.setdefault(int(t["start"] // 30), []).append(t)
+    return [f"- `(V1 {fmt_mmss(ts[0]['start'])})` " + " ".join(t["text"].strip() for t in ts)
+            for _b, ts in sorted(buckets.items())]
 
 
 def load_cues(course):

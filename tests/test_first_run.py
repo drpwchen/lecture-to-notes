@@ -254,6 +254,12 @@ def test_page_title_and_transcript_source(tmp_path):
     assert "Groq" in note and "本機" not in note
 
 
+def test_a_transcript_line_never_starts_before_its_segment():
+    import build_single_talk_web as b
+    said = [{"start": 40, "text": "one"}, {"start": 50, "text": "two"}, {"start": 65, "text": "three"}]
+    assert b.slice_l2(said, 46, 90) == ["- `(V1 00:50)` two", "- `(V1 01:05)` three"]
+
+
 @pytest.fixture(scope="module")
 def exported(tmp_path_factory):
     if not all(map(shutil.which, ("ffmpeg", "ffprobe", "pandoc"))):

@@ -144,8 +144,10 @@ def survey():
             "no vision model in use (not required): slides contribute their text, and the AI that "
             "writes the notes opens the pictures itself.")
     free = shutil.disk_usage(SKILL_DIR).free / 1e9
-    if free < 5:
-        add("disk", "missing", f"硬碟只剩 {free:.1f} GB，至少留 5 GB。", f"only {free:.1f} GB of disk left; keep 5 GB free.")
+    if free < 5:        # the packages are in by now: only the model and the page are still to come
+        add("disk", "missing" if free < 2 else "optional",
+            f"硬碟只剩 {free:.1f} GB，長一點的課可能不夠用，建議留 5 GB。",
+            f"only {free:.1f} GB of disk left; a long lecture may not fit. Keep 5 GB free.")
     return out
 
 
