@@ -49,12 +49,13 @@ def test_without_a_card_the_plan_needs_no_card_no_key_and_no_ollama(tmp_path):
     assert not any(s["network"] == "internet" for s in json.loads(out)["steps"])
 
 
-def test_groq_only_with_a_key_and_never_against_asr_cpu(tmp_path):
+def test_groq_only_when_asked_for_and_never_in_local_only_mode(tmp_path):
     key = {"GROQ_API_KEY": "gsk_" + "x" * 20}
-    assert "groq" in _argv(_plan(tmp_path, "--json", env=key), "transcribe ")
+    assert "groq" in _argv(_plan(tmp_path, "--json", "--asr", "groq", env=key), "transcribe ")
+    assert "groq" not in _argv(_plan(tmp_path, "--json", env=key), "transcribe ")
     assert "groq" not in _argv(_plan(tmp_path, "--json", "--asr", "cpu", env=key), "transcribe ")
     local = {**key, "LECTURE_LOCAL_ONLY": "1"}
-    assert "groq" not in _argv(_plan(tmp_path, "--json", env=local), "transcribe ")
+    assert "groq" not in _argv(_plan(tmp_path, "--json", "--asr", "groq", env=local), "transcribe ")
 
 
 def test_the_plan_a_person_reads(tmp_path):

@@ -46,10 +46,10 @@ urllib.request.urlopen = blocked
 '''
 
 
-def _plan(d, no_gpu=True, env=None):
+def _plan(d, no_gpu=True, env=None, asr="groq"):
     clean = {k: v for k, v in os.environ.items() if k != "LECTURE_LOCAL_ONLY"}
     with mock.patch.dict(os.environ, {**clean, **(env or {"LECTURE_LOCAL_ONLY": "0"})}, clear=True):
-        return ri.build_plan(ri.classify(d), d, os.path.join(d, "_lecture"), no_gpu=no_gpu)
+        return ri.build_plan(ri.classify(d), d, os.path.join(d, "_lecture"), no_gpu=no_gpu, asr=asr)
 
 
 def _step(plan, start):

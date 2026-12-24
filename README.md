@@ -51,7 +51,7 @@ About 30 minutes, most of it waiting for downloads. Cannot install anything? See
 | Downloads | Programs and packages about 1 GB, plus a speech model: 0.5 GB (3.1 GB with an NVIDIA card). Once only. Keep 5 GB of disk free |
 | Cost | The tool is free. An AI writes the notes; these steps use [Claude Code](https://claude.com/claude-code), which needs a paid Claude plan (Pro or higher). A free Claude account or a ChatGPT subscription will not do for these steps |
 | Time per hour of lecture | With an NVIDIA card: minutes. Without one (most laptops, every Mac): about 30 to 90 minutes. Groq is much faster but [has limits](#mandarin-without-an-nvidia-card). Writing the notes comes on top |
-| What leaves your computer | The recording stays, unless a Groq key is set on the computer ([see here](#mandarin-without-an-nvidia-card)). Writing the notes sends **the transcript and slides to Claude**, so do not use recordings with patient information |
+| What leaves your computer | The recording stays, unless you choose Groq yourself ([see here](#mandarin-without-an-nvidia-card)). Writing the notes sends **the transcript and slides to Claude**, so do not use recordings with patient information |
 
 ### Step 1. Install five programs
 
@@ -170,7 +170,7 @@ Mandarin lecture and no NVIDIA card? Read [the next part](#mandarin-without-an-n
 3. Paste this into Notepad (TextEdit on a Mac) and replace the three brackets, including the [ ] marks:
 
 ```text
-Read SKILL.md and turn the lecture in this folder into the notes page: [paste the folder's full location]. The speaker uses [English, Mandarin or both]. Patient information: [only after checking yourself, write "I have checked, there is none"]. Write the notes in English. Run scripts/check_setup.py and scripts/route_inputs.py first and follow the printed order. No vault note is needed. Check the notes against the slides, then tell me where the page is.
+Read SKILL.md and turn the lecture in this folder into the notes page: [paste the folder's full location]. The speaker uses [English, Mandarin or both]. Patient information: [only after checking yourself, write "I have checked, there is none"]. Transcribe on this computer; do not upload the recording. Write the notes in English. Run scripts/check_setup.py and scripts/route_inputs.py first and follow the printed order. No vault note is needed. Check the notes against the slides, then tell me where the page is.
 ```
 
 4. Open PowerShell or Terminal, type `cd ~/lecture-to-notes`, then `claude`, and paste the filled-in text. With Groq, enter the key before typing `claude`. If Claude Code is still open, just paste it.
@@ -191,11 +191,11 @@ model is used: fine for English, **many mistakes on Mandarin**. Two ways out:
   1. Get a key at <https://console.groq.com/keys> (it starts with `gsk_`).
   2. If Claude Code is open, leave it with `/exit`.
   3. Type `$env:GROQ_API_KEY = "your key"` (Mac: `export GROQ_API_KEY="your key"`), then `claude` in the same window. Never paste the key into the AI chat.
-  4. Add "Transcribe with Groq" to the end of the step 4 text. To see whether the key works, run `check_setup.py` (last row of [the table below](#if-you-get-stuck)): it says "a Groq key is set".
+  4. In the step 4 text, replace "Transcribe on this computer; do not upload the recording" with "The recording may be uploaded to Groq for transcription: give route_inputs.py --asr groq". To see whether the key works, run `check_setup.py` (last row of [the table below](#if-you-get-stuck)): it says "a Groq key is set".
   - The key lasts only for that window: **type it again each time you open a new one**. A key kept in another program, a file or a password store is not found by this tool.
-  - **Exception: if you once saved `GROQ_API_KEY` as an environment variable (with `setx`, or in `~/.zshrc` on a Mac), the tool finds it every time.** Without an NVIDIA card, a key it can find means it uses Groq by itself and uploads the audio. Not sure? Run `check_setup.py`: "a Groq key is set" means it is found.
+  - **A key alone uploads nothing.** It takes `--asr groq`. If you run `route_inputs.py` yourself in a window, it says where the audio would go and how big it is, then asks; Enter means no. The same holds on a computer where `GROQ_API_KEY` was once saved as an environment variable (with `setx`, or in `~/.zshrc` on a Mac).
   - The basic limit Groq lists is [30 minutes of audio per hour and 2 hours per day](https://console.groq.com/docs/rate-limits) (checked 2026-12-25); [your limits page](https://console.groq.com/settings/limits) shows yours. Past it the tool waits, and stops if the wait is too long; ask Claude to continue later.
-- **The recording must stay on your computer**: add this to the end of the step 4 text: "Transcribe on this computer, do not use Groq: give route_inputs.py --asr cpu and transcribe with --model medium". 1.5 GB more to download, about three times slower, more accurate than the small model; still check it yourself.
+- **The recording must stay on your computer**: add this to the end of the step 4 text: "Transcribe with --model medium". 1.5 GB more to download, about three times slower, more accurate than the small model; still check it yourself.
 
 ### If you get stuck
 
@@ -250,9 +250,9 @@ Limits are from Google's pages for
 
 | What | When | Where it goes | Default |
 |---|---|---|---|
-| Audio, plus the text of `--initial-prompt` / `--initial-prompt-file` if you give one | `transcribe_video.py --engine groq` / `groq_asr.py` | Groq | off |
+| Audio, plus the text of `--initial-prompt` / `--initial-prompt-file` if you give one | You chose Groq: `route_inputs.py --asr groq` (or a yes when it asks), `transcribe_video.py --engine groq`, `groq_asr.py` | Groq | off, even with a key set |
 | Audio | `gemini_asr.py` / `asr_gemini_primary.py` | Google | off |
-| Slide images | Stage D with `OLLAMA_URL` set to another host, or one of ollama's hosted `-cloud` models | that server / ollama | off: ollama on this machine, or no model with `--vlm-engine none` |
+| Slide images | Stage D with `--allow-remote-ollama`, and `OLLAMA_URL` set to another host or one of ollama's hosted `-cloud` models | that server / ollama | off: without that flag it stops; ollama on this machine, or no model with `--vlm-engine none` |
 | Transcript, slide text, any slide image it opens | Stage F, writing the note | the LLM your agent runs on | **yes**, unless that LLM is local |
 
 `LECTURE_LOCAL_ONLY=1` (or `privacy.local_only: true` in `config.yaml`) makes the first three stop before
@@ -281,7 +281,8 @@ python scripts/route_inputs.py /path/to/material_folder     # plan only; --why a
 ```
 
 `route_inputs.py` is the front door. It classifies the folder, looks at this computer and prints the ordered commands:
-without a usable NVIDIA card it plans the processor (or Groq when `GROQ_API_KEY` is set) and no slide-vision model.
+without a usable NVIDIA card it plans the processor and no slide-vision model. A `GROQ_API_KEY` alone uploads nothing: with a person at the
+keyboard it asks first, otherwise the plan stays local and one line says how to choose Groq.
 `--gpu`, `--no-gpu` and `--asr groq|cpu` override that. **It never runs anything and never writes a file.** For agents
 and workflow engines, `--json` gives each step as an argv list (no shell parsing) with `network`, `gpu`,
 `reads`/`writes` and the `<LANG>`-style `placeholders` a human must fill before the step is `runnable`.

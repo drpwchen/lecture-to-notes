@@ -54,7 +54,8 @@ def main():
     # a space and Chinese in the path on purpose: that is what a course folder looks like
     base = os.path.join(a.work or tempfile.mkdtemp(prefix="first_run_"), "我的 課程")
     shutil.copytree(a.material, base, ignore=shutil.ignore_patterns("_lecture"))
-    route = subprocess.run([sys.executable, os.path.join(REPO, "scripts", "route_inputs.py"), base, "--json"],
+    route = subprocess.run([sys.executable, os.path.join(REPO, "scripts", "route_inputs.py"), base, "--json",
+                            "--asr", "cpu"],     # never upload, whatever key this computer has
                            capture_output=True, encoding="utf-8")
     if route.returncode:
         sys.exit(route.stderr)

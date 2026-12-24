@@ -29,12 +29,16 @@ Rationale and post-mortems live in `decisions.md`.
 
 ## Routing {#routing}
 
-`route_inputs.py <dir> [--recursive] [--out-dir DIR] [--json]`
+`route_inputs.py <dir> [--recursive] [--out-dir DIR] [--no-gpu | --gpu] [--asr groq|cpu] [--json]`
 
 Classifies files by extension into video / audio / pdf / image / convert-first /
 other, then prints an ordered plan: the required questions, one numbered step per
 command with its rationale, and warnings. ==Plan only — it never executes and
 never writes.== Loose images count as a deck only at ≥3 of them.
+
+Without a usable card it plans the processor. ==A `GROQ_API_KEY` alone uploads nothing==: Groq
+is planned only with `--asr groq`, or after a yes when a person runs it at a terminal. With
+`--json` or no terminal it never waits: the plan stays local and one warning names the flag.
 
 Two things it deliberately refuses to default: the transcription language, and
 the capture-time alignment whenever two or more independent sources are present.
@@ -406,7 +410,8 @@ only. Explicit only — never chosen automatically. A later run with `--vlm-engi
 
 ==What leaves the computer here:== nothing by default. Slide images go to the server in
 `OLLAMA_URL` (default `127.0.0.1`), so they leave only if you point it at another host or
-pick one of ollama's hosted `-cloud` models; local-only mode (`LECTURE_LOCAL_ONLY=1` /
+pick one of ollama's hosted `-cloud` models, and then only with `--allow-remote-ollama`
+(without it the run exits 2 before any image is sent); local-only mode (`LECTURE_LOCAL_ONLY=1` /
 config `privacy.local_only`) refuses both with exit 2 before any image is sent.
 
 Each slide records `ocr.vlm_engine` / `ocr.vlm_model`; `batch/vlm_cache.py` keys cache

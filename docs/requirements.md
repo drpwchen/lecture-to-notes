@@ -44,8 +44,11 @@ Honest version:
     ```bash
     pip install -r requirements.txt        # av is capped below 19 on purpose
     export GROQ_API_KEY=gsk_...            # PowerShell: $env:GROQ_API_KEY = 'gsk_...'
-    python scripts/route_inputs.py my_lecture      # folder with talk.m4a and deck.pdf
+    python scripts/route_inputs.py my_lecture --asr groq    # folder with talk.m4a and deck.pdf
     ```
+
+    The key alone uploads nothing; `--asr groq` is what agrees to it. Leave the flag (and the
+    key) out to transcribe on the processor.
 
     That prints every command in order, down to the HTML viewer (which needs `pandoc`);
     it runs nothing itself. You fill in the language, and an LLM writes the segment plan

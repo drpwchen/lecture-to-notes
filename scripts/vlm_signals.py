@@ -4,7 +4,8 @@ Two engines:
   * ``--vlm-engine local`` (DEFAULT) — ollama minicpm-v:8b on the local GPU. If ollama
     is not reachable (or the model is not pulled) the run STOPS before the slide loop
     and names the options, instead of failing slide by slide. Slide images go to the
-    server in ``OLLAMA_URL``, which is this machine unless you point it elsewhere.
+    server in ``OLLAMA_URL``, which is this machine unless you point it elsewhere; another
+    host or a hosted ``-cloud`` model also needs ``--allow-remote-ollama``.
     Under local-only mode (``LECTURE_LOCAL_ONLY=1`` or config ``privacy.local_only``)
     an ollama on another host and ollama's hosted ``-cloud`` models are refused with
     exit 2 before any image is read.
@@ -486,16 +487,30 @@ def _ollama_on_this_machine():
     return (urlparse(OLLAMA_URL).hostname or "").lower() in ("127.0.0.1", "localhost", "::1")
 
 
-def refuse_remote_ollama(model):
+def refuse_remote_ollama(model, allowed=False):
     """Local-only mode: ``--vlm-engine local`` must really be local. Two ways it is
     not: OLLAMA_URL names another host, or the tag is one of ollama's hosted
-    models (``...-cloud`` / ``:cloud``), which the local daemon forwards."""
+    models (``...-cloud`` / ``:cloud``), which the local daemon forwards.
+    Outside local-only mode both need ``--allow-remote-ollama`` (``allowed``): a
+    variable left over from another program must not send slide images anywhere."""
+    where = None
     if not _ollama_on_this_machine():
+        where = f"{_ollama_base()} (OLLAMA_URL)"
         require_network_allowed(f"send slide images to ollama at {_ollama_base()} (OLLAMA_URL)",
                                 "point OLLAMA_URL at this machine / use --vlm-engine none")
     if model.lower().endswith(("-cloud", ":cloud")):
+        where = f"ollama's own servers (hosted model {model})"
         require_network_allowed(f"send slide images to the hosted ollama model {model!r}",
                                 "pick a model that runs on this machine / use --vlm-engine none")
+    if where and not allowed:
+        print(say(f"錯誤：這一步會把投影片圖片送到 {where}，不是這台電腦，所以先停下。目前什麼都還沒有送出。\n"
+                  "  同意送出：同一個指令加上 --allow-remote-ollama（AI 要先問過使用者，不要自己加）。\n"
+                  "  不送：加上 --vlm-engine none，或改用這台電腦上的 ollama。",
+                  f"ERROR: this step would send the slide images to {where}, not this computer, so it stopped. "
+                  "Nothing was sent.\n"
+                  "  To agree: add --allow-remote-ollama to the same command (an AI agent must ask the user first).\n"
+                  "  To keep them here: add --vlm-engine none, or use an ollama on this computer."), file=sys.stderr)
+        sys.exit(2)
 
 
 def _ollama_base(url=None):
@@ -710,6 +725,10 @@ def main():
                              "text only — for a machine without ollama)")
     parser.add_argument("--model", "-m", default="minicpm-v:8b",
                         help="Ollama VLM model for --vlm-engine local (default: minicpm-v:8b)")
+    parser.add_argument("--allow-remote-ollama", action="store_true",
+                        help="Agree to send slide images off this computer when OLLAMA_URL names "
+                             "another host or --model is one of ollama's hosted -cloud models "
+                             "(without it such a run exits 2 before sending anything)")
     parser.add_argument("--num-ctx", type=int, default=4096,
                         help="Ollama num_ctx (default: 4096)")
     parser.add_argument("--connect-timeout", type=int, default=10,
@@ -749,7 +768,7 @@ def main():
         sys.exit(2)
     engine = args.vlm_engine
     if engine == ENGINE_LOCAL:
-        refuse_remote_ollama(args.model)
+        refuse_remote_ollama(args.model, args.allow_remote_ollama)
     model = None if engine == ENGINE_NONE else args.model
     print(f"[vlm_signals] engine={engine} model={model}")
 

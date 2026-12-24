@@ -25,9 +25,10 @@ Two things are deliberately NOT defaulted:
 
 The plan fits the computer it is printed on. Without a usable NVIDIA card (or with
 `--no-gpu`) slide vision is switched off (`--vlm-engine none`) and transcription runs on
-the processor with the small model; nothing is uploaded. With a GROQ_API_KEY set, or
-`--asr groq`, that computer's transcription goes to Groq instead (the audio leaves the
-machine). `--gpu` prints the graphics-card plan regardless. In
+the processor with the small model; nothing is uploaded. ==A GROQ_API_KEY alone changes
+nothing==: the audio goes to Groq only with `--asr groq`, or after a person at the keyboard
+answers yes to a question that names the receiver and the size. With no one to ask (an AI
+agent, a pipe, `--json`) the plan stays local and one warning says how to choose Groq. `--gpu` prints the graphics-card plan regardless. In
 local-only mode (LECTURE_LOCAL_ONLY / config privacy.local_only) no printed command
 sends anything out: transcription stays on the CPU, slide vision stays on local ollama (or off, with
 `--no-gpu`).
@@ -132,7 +133,8 @@ def build_plan(buckets, in_dir, out_dir, no_gpu=False, asr=None, vlm=None):
     described in the module docstring (argv, program, script, args, network,
     gpu, reads, writes, placeholders, runnable). `cmd` is a string with real
     paths already substituted and quoted; `argv` is the same command unquoted.
-    ``asr`` ("groq" / "cpu") picks how a computer without a card transcribes;
+    ``asr="groq"`` uploads the audio of a computer without a card to Groq; anything
+    else, None included, transcribes on that computer;
     ``vlm="none"`` switches slide vision off on one that has a card but no ollama.
     """
     video, audio = buckets["video"], buckets["audio"]
@@ -199,7 +201,7 @@ def build_plan(buckets, in_dir, out_dir, no_gpu=False, asr=None, vlm=None):
     if speech_files:
         # Extra flags for a machine without an NVIDIA card.
         asr_flags = ([] if not no_gpu
-                     else ["--word-timestamps", "--device", "cpu", "--model", "small"] if stay_local or asr == "cpu"
+                     else ["--word-timestamps", "--device", "cpu", "--model", "small"] if stay_local or asr != "groq"
                      else ["--engine", "groq"])
         use_groq = "groq" in asr_flags
         if use_groq:
@@ -520,8 +522,12 @@ def agent_prompt(plan):
     if not plan["questions"]:
         speech_zh = speech_en = ""
     else:
-        speech_zh = "講者說的是【中文／英文／中英夾雜，選一個】。錄音【有／沒有】病人資料。"
-        speech_en = "The speaker uses [English / Mandarin / both]. The recording [has / has no] patient information. "
+        cloud = any(s["network"] == "internet" for s in plan["steps"])
+        speech_zh = "講者說的是【中文／英文／中英夾雜，選一個】。錄音【有／沒有】病人資料。" + (
+            "錄音可以上傳到 Groq 轉錄，route_inputs.py 加 --asr groq。" if cloud else "錄音留在這台電腦轉錄，不要上傳。")
+        speech_en = "The speaker uses [English / Mandarin / both]. The recording [has / has no] patient information. " + (
+            "The recording may be uploaded to Groq for transcription: give route_inputs.py --asr groq. " if cloud else
+            "Transcribe on this computer; do not upload the recording. ")
     return say(f"請讀 SKILL.md，把「{plan['input_dir']}」裡的課程整理成筆記網頁。{speech_zh}"
                "筆記用繁體中文。先跑 scripts/check_setup.py 和 scripts/route_inputs.py，照印出來的順序做，"
                "不用寫進 vault。做完核對一遍筆記和投影片，再告訴我網頁檔在哪裡。",
@@ -599,6 +605,34 @@ def describe_computer(plan, buckets, note):
     return out
 
 
+def upload_size(speech):
+    """How much audio would be sent: what groq_asr makes of it (64 kbps mono)."""
+    total = sum(media_duration(p) or 0 for p in speech)
+    if not total:
+        return say("長度讀不出來", "length unknown")
+    mins, mb = max(1, round(total / 60)), max(0.1, total * 8000 / 1e6)
+    return say(f"{mins} 分鐘，壓縮後約 {mb:.1f} MB", f"{mins} min, about {mb:.1f} MB once compressed")
+
+
+def ask_upload(speech):
+    """Ask the person at the keyboard. Anything but a clear yes keeps the audio here."""
+    print(say("這台電腦設了 Groq 金鑰，可以把錄音交給 Groq 轉錄：快很多，中文也準很多。\n"
+              f"  會上傳：{len(speech)} 個檔案的聲音（{upload_size(speech)}），傳到 Groq 公司的伺服器（api.groq.com）。\n"
+              "  錄音裡有病人資料，或你沒有權利外傳，就不要上傳。",
+              "A Groq key is set on this computer, so Groq could transcribe the recording: much faster, and "
+              "far better on Mandarin.\n"
+              f"  Uploaded: the sound of {len(speech)} file(s) ({upload_size(speech)}), to the servers of the "
+              "company Groq (api.groq.com).\n"
+              "  Do not upload patient information or a recording you may not share."))
+    try:
+        answer = input(say("要上傳嗎？要就輸入 y，直接按 Enter 是留在這台電腦 [y/N] ",
+                           "Upload it? Type y for yes; Enter keeps it on this computer [y/N] "))
+    except EOFError:        # nobody there after all
+        print()
+        return False
+    return answer.strip().lower() in ("y", "yes")
+
+
 def main():
     ap = argparse.ArgumentParser(
         description="Classify dropped lecture material and print the pipeline "
@@ -617,7 +651,8 @@ def main():
                       help="plan for an NVIDIA card even if none is found here")
     ap.add_argument("--asr", choices=["groq", "cpu"], default=None,
                     help="without a card: groq = upload the audio to Groq (needs GROQ_API_KEY), "
-                         "cpu = stay on this computer. Default: groq when a key is set, else cpu")
+                         "cpu = stay on this computer (default). With a key set and a person at the "
+                         "keyboard, the script asks first")
     ap.add_argument("--why", action="store_true",
                     help="also print the reason behind each step (for agents and maintainers)")
     ap.add_argument("--json", action="store_true",
@@ -652,8 +687,21 @@ def main():
             no_gpu, note = True, why
     if not no_gpu and not args.gpu and (gpu_total_mb() < 5500 or not ollama_ready()[1]):
         vlm = "none"
-    asr = args.asr or ("groq" if (os.environ.get("GROQ_API_KEY") or "").strip().startswith("gsk_") else "cpu")
+    asr, unused_key = args.asr or "cpu", False
+    speech = buckets["video"] + buckets["audio"]
+    if (not args.asr and no_gpu and speech and not local_only()
+            and (os.environ.get("GROQ_API_KEY") or "").strip().startswith("gsk_")):
+        if not args.json and sys.stdin and sys.stdin.isatty() and sys.stdout.isatty():
+            asr = "groq" if ask_upload(speech) else "cpu"
+        else:
+            unused_key = True
     plan = build_plan(buckets, in_dir, out_dir, no_gpu=no_gpu, asr=asr, vlm=vlm)
+    if unused_key:
+        plan["warnings"].append(say(
+            f"有設 Groq 金鑰但沒有使用，錄音留在這台電腦。錄音的主人同意上傳到 Groq（{upload_size(speech)}）"
+            "才加 --asr groq 重跑；AI 要先問過使用者，不要自己加。",
+            f"A Groq key is set but not used: the recording stays on this computer. Re-run with --asr groq only if "
+            f"its owner agrees to upload it to Groq ({upload_size(speech)}); an AI agent must ask the user first."))
     if args.json:
         if python_cmd() != "python":        # `python` on PATH is another interpreter
             for s in plan["steps"]:

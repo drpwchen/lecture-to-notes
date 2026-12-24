@@ -126,11 +126,11 @@ def survey():
     else:
         has_key = (os.environ.get("GROQ_API_KEY") or "").strip().startswith("gsk_")
         add("groq", "ok" if has_key else "optional",
-            "已設定 Groq 金鑰（用 --engine groq 才會上傳錄音；有病人資料的錄音不要用）" if has_key else
+            "已設定 Groq 金鑰。有金鑰不會自動上傳：route_inputs.py 加 --asr groq（或它問你時答 y）才會用 Groq；有病人資料的錄音不要用" if has_key else
             "沒有 Groq 金鑰（可以不設）。免費申請：https://console.groq.com/keys 。有了它，沒顯示卡也能幾分鐘"
             "轉完、中文準很多，但錄音會上傳；有病人資料的錄音不要用。",
-            "a Groq key is set (audio is uploaded only with --engine groq; never for recordings with "
-            "patient information)" if has_key else
+            "a Groq key is set. The key alone uploads nothing: Groq is used only if you give route_inputs.py "
+            "--asr groq (or answer y when it asks); never for recordings with patient information" if has_key else
             "no Groq key (not required). Free at https://console.groq.com/keys : an hour in minutes "
             "without a graphics card and far better Mandarin, but the audio is uploaded; never for "
             "recordings with patient information.")

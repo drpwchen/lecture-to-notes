@@ -53,7 +53,8 @@ Two engines:
   * ``--vlm-engine local`` (DEFAULT) — ollama minicpm-v:8b on the local GPU. If ollama
     is not reachable (or the model is not pulled) the run STOPS before the slide loop
     and names the options, instead of failing slide by slide. Slide images go to the
-    server in ``OLLAMA_URL``, which is this machine unless you point it elsewhere.
+    server in ``OLLAMA_URL``, which is this machine unless you point it elsewhere; another
+    host or a hosted ``-cloud`` model also needs ``--allow-remote-ollama``.
     Under local-only mode (``LECTURE_LOCAL_ONLY=1`` or config ``privacy.local_only``)
     an ollama on another host and ollama's hosted ``-cloud`` models are refused with
     exit 2 before any image is read.
@@ -222,7 +223,8 @@ only. Explicit only — never chosen automatically. A later run with `--vlm-engi
 
 ==What leaves the computer here:== nothing by default. Slide images go to the server in
 `OLLAMA_URL` (default `127.0.0.1`), so they leave only if you point it at another host or
-pick one of ollama's hosted `-cloud` models; local-only mode (`LECTURE_LOCAL_ONLY=1` /
+pick one of ollama's hosted `-cloud` models, and then only with `--allow-remote-ollama`
+(without it the run exits 2 before any image is sent); local-only mode (`LECTURE_LOCAL_ONLY=1` /
 config `privacy.local_only`) refuses both with exit 2 before any image is sent.
 
 Each slide records `ocr.vlm_engine` / `ocr.vlm_model`; `batch/vlm_cache.py` keys cache

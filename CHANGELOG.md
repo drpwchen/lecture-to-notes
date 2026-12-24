@@ -8,6 +8,21 @@ All notable changes to this project are documented here. This project follows
 Walked through as someone who has never written code, on a clean install without a graphics
 card, and with four openly licensed lectures checked slide by slide against the video.
 
+### Changed: nothing is uploaded because a key happens to be set
+
+- **`route_inputs.py` no longer chooses Groq by itself.** On a computer without an NVIDIA card, a
+  `GROQ_API_KEY` in the environment used to be enough for the plan to upload the whole recording.
+  Transcription now stays on the computer unless you give `--asr groq`. Run at a terminal, the
+  script says where the audio would go and how big it is, and asks; Enter means no. With `--json`,
+  a pipe or an AI agent it never waits, and one line says how to choose Groq.
+  ==If you relied on the old behaviour, add `--asr groq`==; without it transcription is slower,
+  and weaker on Mandarin.
+- **`vlm_signals.py` stops before it sends slide images to another computer**: `OLLAMA_URL` on
+  another host, or one of ollama's hosted `-cloud` models, now also needs `--allow-remote-ollama`.
+- The text to paste into Claude Code says that the recording stays on the computer, or that it may
+  go to Groq. `check_setup.py`, both READMEs and `SKILL.md` say the same; an AI agent is told to ask
+  before it adds either flag. `tools/first_run.py` always transcribes locally.
+
 ### Fixed: runs that stopped or misled
 
 - **Transcription works without naming a model.** The default was the author's own local
@@ -53,7 +68,7 @@ card, and with four openly licensed lectures checked slide by slide against the 
 - **`scripts/check_setup.py`** says whether this computer is ready and prints the install
   command for each missing piece.
 - **`route_inputs.py` plans for the computer it runs on**: no usable card means the processor
-  (Groq when a key is set) and no slide-vision model, without any flag. It is written for a
+  and no slide-vision model, without any flag. It is written for a
   person now, in Chinese or English after the system language: how long it takes, what leaves the
   computer, and the text to paste into Claude Code. `--why` shows the old reasons;
   `--gpu`, `--asr groq|cpu` override.

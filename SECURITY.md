@@ -23,7 +23,8 @@ was fixed without reproducing the exploit.
   `gemini_asr.py` / `asr_gemini_primary.py` (Google). The Groq route also sends the
   `--initial-prompt` / `--initial-prompt-file` text if you give one. Slide images go to the ollama
   server at `OLLAMA_URL` (default `127.0.0.1`), so they leave only if you point it at
-  another host or pick one of ollama's hosted `-cloud` models. `LECTURE_LOCAL_ONLY=1`
+  another host or pick one of ollama's hosted `-cloud` models, and add `--allow-remote-ollama`.
+  A key or address that is merely set on the computer must not cause an upload. `LECTURE_LOCAL_ONLY=1`
   (or `privacy.local_only: true`) must stop all of these before anything is sent; a way
   around it through normal use is in scope.
 - Stage F synthesis is done by whichever LLM your agent uses. That model sees the

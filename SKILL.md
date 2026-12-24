@@ -62,7 +62,9 @@ page is the map; detail lives in `reference/`, one topic per file.
    break gaps matched to the minute.
 10. ==🚫 PHI red line==: if the recording contains patient-identifiable content
    (case discussion, ward rounds, named patients), transcribe LOCAL ONLY — drop
-   `--engine groq`. When unsure, ask; default to local. `LECTURE_LOCAL_ONLY=1`
+   `--engine groq`. When unsure, ask; default to local. ==Never add `--asr groq`,
+   `--engine groq` or `--allow-remote-ollama` on your own==, whatever key is set: first tell
+   the user what is sent, to whom and how big it is, and get a yes. `LECTURE_LOCAL_ONLY=1`
    (or config `privacy.local_only: true`) makes every route that would send audio or
    slide images out — Groq, Gemini, an ollama on another host, ollama's hosted
    `-cloud` models — exit 2 before uploading anything. Stage D's default engine is
@@ -82,10 +84,11 @@ prints the ordered commands plus the questions a human must answer. It is
 plan-only: it never runs anything and never writes a file.
 
 ```bash
-python <skill-dir>/scripts/route_inputs.py <material_dir> [--recursive] [--out-dir DIR] [--no-gpu] [--json]
+python <skill-dir>/scripts/route_inputs.py <material_dir> [--recursive] [--out-dir DIR] [--no-gpu] [--asr groq|cpu] [--json]
 ```
-`--no-gpu` = a computer without an NVIDIA card: Groq transcription (audio is uploaded;
-needs `GROQ_API_KEY`) and `--vlm-engine none`. The printed commands run in order down to
+`--no-gpu` = a computer without an NVIDIA card: transcription on the processor and
+`--vlm-engine none`. `--asr groq` = the user agreed to upload the audio to Groq (needs
+`GROQ_API_KEY`); a key without this flag uploads nothing. The printed commands run in order down to
 the HTML viewer; the only blanks are the language and the two steps Claude writes itself.
 
 

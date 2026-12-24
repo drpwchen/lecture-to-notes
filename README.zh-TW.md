@@ -48,7 +48,7 @@ LLM 只在最後一步負責寫，而且只能根據前面產生的證據寫。
 | 要下載多少 | 程式與套件約 1 GB，加上語音模型 0.5 GB（有 NVIDIA 顯示卡的電腦是 3.1 GB）。硬碟留 5 GB。都只下載一次 |
 | 要花多少錢 | 工具免費。寫筆記要用 AI，這裡用 [Claude Code](https://claude.com/claude-code)，需要付費的 Claude 方案（Pro 以上）。這份步驟不能用 Claude 免費帳號或 ChatGPT 訂閱來做 |
 | 一小時的課要等多久 | 有 NVIDIA 顯示卡：幾分鐘到十幾分鐘。沒有（多數筆電、所有 Mac）：約 30 到 90 分鐘；用 Groq 會快很多，但[有額度](#中文課電腦沒有-nvidia-顯示卡)。寫筆記另計 |
-| 什麼會離開電腦 | 錄音和影片留在你的電腦（電腦設了 Groq 金鑰時除外，[見這裡](#中文課電腦沒有-nvidia-顯示卡)）。寫筆記時，**逐字稿和投影片會送給 Claude**。所以有病人資料的錄音不要用 |
+| 什麼會離開電腦 | 錄音和影片留在你的電腦，除非你自己選 Groq（[見這裡](#中文課電腦沒有-nvidia-顯示卡)）。寫筆記時，**逐字稿和投影片會送給 Claude**。所以有病人資料的錄音不要用 |
 
 ### 步驟 1　裝五個程式
 
@@ -186,7 +186,7 @@ claude
 3. 把下面這段貼到記事本（Mac 是「文字編輯」），三個【】連括號一起換成你的內容：
 
 ```text
-請讀 SKILL.md，把這個資料夾裡的課程整理成筆記網頁：【貼上資料夾的完整位置】。講者說【中文、英文或中英夾雜，選一個】。病人資料：【自己確認過，才填「我確認過，沒有病人資料」】。筆記用繁體中文。先跑 scripts/check_setup.py 和 scripts/route_inputs.py，照印出來的順序做，不用存進筆記軟體（vault）。做完核對一遍筆記和投影片，再告訴我網頁檔在哪裡。
+請讀 SKILL.md，把這個資料夾裡的課程整理成筆記網頁：【貼上資料夾的完整位置】。講者說【中文、英文或中英夾雜，選一個】。病人資料：【自己確認過，才填「我確認過，沒有病人資料」】。錄音留在這台電腦轉錄，不要上傳。筆記用繁體中文。先跑 scripts/check_setup.py 和 scripts/route_inputs.py，照印出來的順序做，不用存進筆記軟體（vault）。做完核對一遍筆記和投影片，再告訴我網頁檔在哪裡。
 ```
 
 4. 打開 PowerShell（Mac 是終端機），輸入 `cd ~/lecture-to-notes`，再輸入 `claude`，把填好的整段貼進去。用 Groq 的人，輸入 `claude` 之前要先輸入金鑰。Claude Code 還開著的話，直接貼就好。
@@ -212,11 +212,11 @@ claude
   1. 到 <https://console.groq.com/keys> 申請金鑰（`gsk_` 開頭的一串字）。
   2. 還在 Claude Code 裡的話，先輸入 `/exit` 離開。
   3. 在 PowerShell 輸入 `$env:GROQ_API_KEY = "你的金鑰"`（Mac：`export GROQ_API_KEY="你的金鑰"`），再於同一個視窗輸入 `claude`。金鑰不要貼進 AI 對話。
-  4. 貼步驟 4 那段話時，最後加一句「轉錄用 Groq」。想確認金鑰有沒有生效，跑 `check_setup.py`（[卡住時](#卡住時)最後一列有寫法），會看到「已設定 Groq 金鑰」。
+  4. 貼步驟 4 那段話時，把「錄音留在這台電腦轉錄，不要上傳」換成「錄音可以上傳到 Groq 轉錄，route_inputs.py 加 --asr groq」。想確認金鑰有沒有生效，跑 `check_setup.py`（[卡住時](#卡住時)最後一列有寫法），會看到「已設定 Groq 金鑰」。
   - 金鑰只在這個視窗有效，**關掉視窗就要重新輸入**。存在別的程式、檔案或密碼保險箱裡的金鑰，這個工具讀不到，也要這樣再輸入一次。
-  - **例外：以前把 `GROQ_API_KEY` 存成電腦的環境變數（例如用過 `setx`，或寫進 Mac 的 `~/.zshrc`），工具每次都讀得到。** 沒有 NVIDIA 顯示卡時，讀得到金鑰就會自動改用 Groq、把錄音上傳。不確定的話，跑 `check_setup.py`：出現「已設定 Groq 金鑰」就是讀得到。
+  - **有金鑰不會自動上傳。** 要加 `--asr groq` 才會；你自己在視窗裡跑 `route_inputs.py` 時，它會先說錄音傳到哪、多大，再問你一次，直接按 Enter 就是不傳。以前把 `GROQ_API_KEY` 存成環境變數的電腦（用過 `setx`，或寫進 Mac 的 `~/.zshrc`）也一樣。
   - 官方列的基本額度是[每小時 30 分鐘錄音、每天 2 小時](https://console.groq.com/docs/rate-limits)（2026-12-25 查），你的帳號以[額度頁](https://console.groq.com/settings/limits)為準。超過時它會先等，等太久會停下，過一陣子再請 Claude 接著做。
-- **錄音要留在電腦裡**：貼步驟 4 那段話時，最後加一句「轉錄留在這台電腦，不要用 Groq，route_inputs.py 加 --asr cpu，轉錄用 --model medium」。多下載 1.5 GB，慢約三倍，比小模型準，仍要自己核對。
+- **錄音要留在電腦裡**：貼步驟 4 那段話時，最後加一句「轉錄用 --model medium」。多下載 1.5 GB，慢約三倍，比小模型準，仍要自己核對。
 
 ### 卡住時
 
@@ -270,9 +270,9 @@ iPhone「語音備忘錄」裡的錄音：點那則錄音 → 更多（⋯）→
 
 | 內容 | 什麼時候 | 送到哪 | 預設 |
 |---|---|---|---|
-| 音訊；有給 `--initial-prompt`／`--initial-prompt-file` 的話，那段文字也會送 | `transcribe_video.py --engine groq`／`groq_asr.py` | Groq | 不送 |
+| 音訊；有給 `--initial-prompt`／`--initial-prompt-file` 的話，那段文字也會送 | 你選了 Groq：`route_inputs.py --asr groq`（或它問你時答 y）、`transcribe_video.py --engine groq`、`groq_asr.py` | Groq | 不送，設了金鑰也不送 |
 | 音訊 | `gemini_asr.py`／`asr_gemini_primary.py` | Google | 不送 |
-| 投影片圖片 | Stage D 的 `OLLAMA_URL` 指到別台主機，或選了 ollama 代管的 `-cloud` 模型 | 那台主機／ollama | 不送：用本機 ollama，或加 `--vlm-engine none` 不跑模型 |
+| 投影片圖片 | Stage D 加了 `--allow-remote-ollama`，而且 `OLLAMA_URL` 指到別台主機，或選了 ollama 代管的 `-cloud` 模型 | 那台主機／ollama | 不送：沒加這個選項就停下；用本機 ollama，或加 `--vlm-engine none` 不跑模型 |
 | 逐字稿、投影片文字、它打開來看的投影片圖 | Stage F 寫筆記 | 你的 agent 所用的 LLM | **會送**，除非那個 LLM 在本機 |
 
 設 `LECTURE_LOCAL_ONLY=1`（或 `config.yaml` 的 `privacy.local_only: true`），前三項會在送出前停下。
@@ -296,7 +296,7 @@ iPhone「語音備忘錄」裡的錄音：點那則錄音 → 更多（⋯）→
 python scripts/route_inputs.py /path/to/素材資料夾          # 只印計畫；--why 附上每一步的理由
 ```
 
-它會照這台電腦決定怎麼跑：沒有可用的 NVIDIA 顯示卡就改用處理器（設了 `GROQ_API_KEY` 則用 Groq）、不跑看圖模型。
+它會照這台電腦決定怎麼跑：沒有可用的 NVIDIA 顯示卡就改用處理器、不跑看圖模型。設了 `GROQ_API_KEY` 也不會自動上傳：有人在鍵盤前就先問，沒有就留在本機，並印一行怎麼改用 Groq。
 `--gpu`、`--no-gpu`、`--asr groq|cpu` 可以自己指定。設定檔不是必要的；要改預設值再 `cp config.example.yaml config.yaml`。
 有顯示卡的話可以加裝 [ollama](https://ollama.com) 並 `ollama pull minicpm-v:8b`，讓本機模型先看過投影片。
 
@@ -473,7 +473,7 @@ OCR 兩階段（RapidOCR 快篩 → Surya 精讀）、本地 VLM 判讀投影片
       不會整份丟掉、也不會改在本機重跑。
   - **沒有 NVIDIA 顯卡、也沒有 ollama**（例如學員的筆電）是支援的設定，不需要任何金鑰。
     `python scripts/route_inputs.py <資料夾>` 會照順序印出整套指令，一路到 HTML 檢視頁：
-    轉錄用 CPU 小模型（有 Groq 金鑰時用 `--engine groq`）；投影片那一步用 `vlm_signals.py <out_dir> --vlm-engine none`——
+    轉錄用 CPU 小模型（同意上傳錄音的話，加 `--asr groq` 改用 Groq）；投影片那一步用 `vlm_signals.py <out_dir> --vlm-engine none`——
     不跑任何看圖模型，每張投影片記錄為「未分析」（`skip_reason: vlm_not_run`），筆記只用投影片
     本身的 OCR／PDF 文字，圖表與示意圖不會有描述。計畫裡會寫明這個選項；自己跑又沒加的話，
     沒有 ollama 的機器會在 Stage D 停下並列出選項。錄音只涵蓋部分投影片時，建投影片用
