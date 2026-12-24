@@ -29,6 +29,9 @@ VAULT_SEARCH_DIR = Path(os.environ.get("CLAUDE_VAULT_SEARCH") or (HOME / ".vault
 ONEDRIVE = Path(os.environ.get("CLAUDE_ONEDRIVE") or (HOME / "OneDrive"))
 
 if __name__ == "__main__":
+    import sys
+    if hasattr(sys.stdout, "reconfigure"):      # piped on Windows: cp1252/cp950 cannot print Chinese paths
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     for name in ("HOME", "CLAUDE_DIR", "VAULT_ROOT", "PROJECTS", "TEXTBOOK_MD",
                  "VAULT_SEARCH_DIR", "ONEDRIVE"):
         print(f"{name} = {globals()[name]}")

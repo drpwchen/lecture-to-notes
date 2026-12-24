@@ -21,6 +21,9 @@ import subprocess
 import sys
 import tempfile
 
+if hasattr(sys.stdout, "reconfigure"):      # piped on Windows: cp1252/cp950 cannot print Chinese paths
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 setup_done = False
 
 

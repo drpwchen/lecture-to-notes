@@ -13,6 +13,9 @@ Usage:
 """
 import argparse, json, os, sys
 
+if hasattr(sys.stdout, "reconfigure"):      # piped on Windows: cp1252/cp950 cannot print Chinese paths
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 
 def _page_texts(pt, pages, path):
     """Yield page text from either pdf_text.json shape.

@@ -30,6 +30,8 @@ dependencies = [
     "rapidfuzz>=3.0",
     "requests>=2.31",
     "json-repair>=0.25",
+    'PyMuPDF<=1.28.2; sys_platform == "darwin" and platform_machine == "x86_64"',
+    'onnxruntime<=1.23.2; sys_platform == "darwin" and platform_machine == "x86_64"',
 ]
 
 [project.optional-dependencies]

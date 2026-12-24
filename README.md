@@ -58,8 +58,8 @@ winget install JohnMacFarlane.Pandoc
 Mac with an Apple chip (M1 or later, macOS 15 or later): open Terminal, install [Homebrew](https://brew.sh) if you do not
 have it (run the "Next steps" lines it prints), then `brew install python@3.12 git ffmpeg pandoc`.
 
-Mac with an Intel chip, or macOS 14 and older: Homebrew stopped shipping ready-made Intel packages in September 2026 and
-would compile for hours. Use MacPorts: run `xcode-select --install`, install the
+Mac with an Intel chip, or macOS 13 or 14 (older ones cannot run the packages): Homebrew stopped shipping ready-made
+Intel packages in September 2026 and would compile for hours. Use MacPorts: run `xcode-select --install`, install the
 [MacPorts package](https://www.macports.org/install.php) for your macOS version, open a new Terminal, then
 `sudo port install python312 ffmpeg pandoc`.
 
@@ -385,8 +385,9 @@ keys, and which script checks what afterwards.
 
 ## Requirements
 
-- **Used on Windows 11** with an NVIDIA RTX 3070 Ti (8 GB), and tested there without a card. macOS (Apple and Intel)
-  and Linux are covered by an automated install and practice run only.
+- **Used on Windows 11** with an NVIDIA RTX 3070 Ti (8 GB), and tested there without a card. For Windows, macOS (Apple
+  and Intel) and Linux there is also an automated install and practice run; its [latest result](https://github.com/drpwchen/lecture-to-notes/actions/workflows/tests.yml)
+  says which of them pass at the moment. macOS and Linux have had no other testing.
 - **Python 3.12** (not 3.13+: the OCR package `rapidocr-onnxruntime` does not support it) and **`ffmpeg` / `ffprobe` on PATH** (not optional).
 - **An NVIDIA GPU (8 GB+) is the fast path, not a requirement.** On Windows it also needs
   `pip install -r requirements-nvidia.txt` (CUDA maths library, about 600 MB). Without a usable card, transcription runs on
@@ -414,7 +415,7 @@ To update, tell your AI agent **"update lecture-to-notes"**. It should run `git 
 
 ## Limitations
 
-- Used day to day on Windows 11 only; macOS and Linux have automated tests, not users yet.
+- Used day to day on Windows 11 only; macOS and Linux have no users yet, only an automated test ([latest result](https://github.com/drpwchen/lecture-to-notes/actions/workflows/tests.yml)).
 - Without a GPU the small speech model makes many mistakes on Mandarin (see [First time here](#first-time-here-no-programming-needed)).
 - With audio plus a PDF and no video, page times are estimated from the words spoken. A speaker who jumps around, or never
   says what is on the page, makes them wrong; add the video if you have it.

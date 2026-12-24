@@ -8,6 +8,7 @@ import os
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -148,6 +149,50 @@ def test_captured_output_is_utf8_whatever_the_code_page():
     r = subprocess.run([sys.executable, "-c", f"import sys; sys.path.insert(0, {SCRIPTS!r}); import _common\n"
                         "print('完成 ✓')"], capture_output=True, env=env)
     assert r.returncode == 0 and "完成 ✓" in r.stdout.decode("utf-8")
+
+
+# Loads a script as its own process would, up to main(), then prints what the stages print.
+# A package that is not installed here ends the loading early; the output is set up before that.
+_LOAD_AND_PRINT = """
+import os, runpy, sys
+path = sys.argv[1]
+sys.path.insert(0, os.path.dirname(path))
+sys.argv = [path]
+if path.endswith("_paths.py"):
+    runpy.run_path(path, run_name="__main__")
+else:
+    try:
+        runpy.run_path(path, run_name="loaded")
+    except ImportError as e:
+        print(e, file=sys.stderr)
+print("\\u5b8c\\u6210 \\u2713")
+"""
+
+
+def _runnable():
+    found = []
+    for top in ("scripts", "tools", "ocr_bench"):
+        for folder, _dirs, files in os.walk(os.path.join(REPO, top)):
+            for f in files:
+                path = os.path.join(folder, f)
+                if f.endswith(".py") and "\nif __name__ ==" in open(path, encoding="utf-8").read():
+                    found.append(path)
+    return found
+
+
+def test_no_script_stops_at_a_chinese_name_when_its_output_is_captured():
+    """Windows gives a pipe or a log file cp1252 or cp950, and print() then raises."""
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONUTF8"} | {"PYTHONIOENCODING": "cp1252"}
+
+    def run(path):
+        return subprocess.run([sys.executable, "-B", "-c", _LOAD_AND_PRINT, path], capture_output=True, env=env, timeout=120)
+    scripts = _runnable()
+    assert len(scripts) > 50
+    with ThreadPoolExecutor(4) as pool:
+        results = list(pool.map(run, scripts))
+    bad = {os.path.relpath(p, REPO): r.stderr.decode("utf-8", "replace")[-200:] for p, r in zip(scripts, results)
+           if r.returncode or "完成 ✓" not in r.stdout.decode("utf-8", "replace")}
+    assert not bad, bad
 
 
 def test_check_setup_names_what_is_missing(tmp_path):

@@ -17,6 +17,9 @@ import sys
 import tarfile
 from pathlib import Path
 
+if hasattr(sys.stdout, "reconfigure"):      # piped on Windows: cp1252/cp950 cannot print Chinese paths
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from leak_patterns import LEAK_PATTERNS  # noqa: E402
 from sync_from_skill import DEFAULT_SKILL_DIR, DENYLIST_NAME, load_denylist  # noqa: E402

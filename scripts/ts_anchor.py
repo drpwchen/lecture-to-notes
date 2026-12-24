@@ -11,6 +11,9 @@
 # As a library: anchor(gem_lines, loc_lines, duration) with lines = [(sec, text)].
 import argparse, difflib, re, sys
 
+if hasattr(sys.stdout, "reconfigure"):      # piped on Windows: cp1252/cp950 cannot print Chinese paths
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 TS = re.compile(r'^\s*\[(\d+):(\d+)(?::(\d+))?\]\s?(.*)')
 KEEP = re.compile(r'[a-z0-9]|[㐀-鿿]')
 MINRUN = 4

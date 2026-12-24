@@ -22,6 +22,9 @@ segments.json so downstream (relabel_prep static detection, dispatch_pack) agree
 import json, re, shutil, sys
 from pathlib import Path
 
+if hasattr(sys.stdout, "reconfigure"):      # piped on Windows: cp1252/cp950 cannot print Chinese paths
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 def clips_from_time(time_str, name2idx):
     """Recover clip indices from a segment `time` string, in appearance order.
 

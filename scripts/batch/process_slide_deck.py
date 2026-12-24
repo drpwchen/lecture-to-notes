@@ -25,6 +25,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+if hasattr(sys.stdout, "reconfigure"):      # piped on Windows: cp1252/cp950 cannot print Chinese paths
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 SK = Path(__file__).resolve().parent.parent  # skill scripts/ dir (this file lives in scripts/batch/)
 SOFFICE = Path("C:/Program Files/LibreOffice/program/soffice.exe")
 PY = sys.executable

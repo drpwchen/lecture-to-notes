@@ -69,7 +69,7 @@ brew install python@3.12 git ffmpeg pandoc
 ```
 </details>
 
-<details><summary><b>Mac，Intel</b>（或 macOS 14 以前的 Mac）</summary>
+<details><summary><b>Mac，Intel</b>（或 macOS 13、14 的 Mac；更舊的版本裝不了需要的套件）</summary>
 
 Homebrew 從 2026 年 9 月起不再提供 Intel 的現成套件，照上一段裝會變成在你的電腦上編譯，要好幾個小時。改用 MacPorts：
 
@@ -338,7 +338,7 @@ OCR 兩階段（RapidOCR 快篩 → Surya 精讀）、本地 VLM 判讀投影片
 
 ## 環境需求
 
-- Windows 11 實測（NVIDIA RTX 3070 Ti 8GB，以及關掉顯示卡只用處理器）。macOS（Apple 晶片與 Intel）與 Linux 由自動測試安裝並跑完練習影片，沒有人在實機上長期使用。
+- Windows 11 實測（NVIDIA RTX 3070 Ti 8GB，以及關掉顯示卡只用處理器）。另有一套自動測試，在 Windows、macOS（Apple 晶片與 Intel）與 Linux 上安裝並跑練習影片，目前哪幾種通過請看[最新結果](https://github.com/drpwchen/lecture-to-notes/actions/workflows/tests.yml)。macOS 與 Linux 除此之外沒有其他測試，也還沒有人在實機上長期使用。
 - Python 3.12（不要用 3.13 以上：OCR 套件 `rapidocr-onnxruntime` 不支援）、`ffmpeg` 與 `ffprobe` 必須在 PATH。
 - **NVIDIA GPU（8GB 以上）是快速路徑，不是硬需求。**Windows 上還要 `pip install -r requirements-nvidia.txt`
   （CUDA 運算元件，約 600 MB），少了它會自動改用處理器並告訴你。沒有顯示卡的話：
@@ -403,7 +403,7 @@ GitHub 上有新版時，`route_inputs.py` 和 `transcribe_video.py` 跑完會�
 
 ## 限制
 
-- 主要在 Windows 11 上使用；macOS 與 Linux 只有自動測試。
+- 主要在 Windows 11 上使用；macOS 與 Linux 只有自動測試（[最新結果](https://github.com/drpwchen/lecture-to-notes/actions/workflows/tests.yml)）。
 - 沒有顯示卡時用小模型，中文錯字明顯偏多（見[第一次使用](#中文課電腦沒有-nvidia-顯示卡)）。
 - 只有錄音加 PDF 時，頁面的時間是用講到的字推算的，講者跳頁或沒唸到頁面上的字就會不準；有影片就把影片一起放進去。
 - 8 GB 顯卡上 GPU 階段要一個一個跑（Whisper 與 VLM 不能同時）。

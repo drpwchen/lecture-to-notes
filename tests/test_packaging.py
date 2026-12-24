@@ -3,6 +3,8 @@ import os
 import re
 import tomllib
 
+import pytest
+
 from conftest import REPO
 
 
@@ -11,7 +13,7 @@ def _reqs(name):
     with open(os.path.join(REPO, name), encoding="utf-8") as fh:
         for line in fh:
             line = line.split("#", 1)[0].strip()
-            if line:
+            if line and not line.startswith("--"):      # an option for pip, not a package
                 out.append(line)
     return out
 
@@ -46,3 +48,28 @@ def test_av_is_capped_below_19():
     """faster-whisper 1.2.1 calls av.open(metadata_errors=...), which av 19 removed:
     a fresh `pip install -r requirements.txt` otherwise fails to decode any audio."""
     assert "av<19" in _reqs("requirements.txt")
+
+
+def _allowed(name, version, **env):
+    """May ``version`` of ``name`` be installed on the computer ``env`` describes?"""
+    req = pytest.importorskip("packaging.requirements")
+    rows = [r for r in map(req.Requirement, _reqs("requirements.txt")) if r.name.lower() == name.lower()]
+    assert rows, name
+    return all(r.specifier.contains(version) for r in rows if r.marker is None or r.marker.evaluate(env))
+
+
+@pytest.mark.parametrize("name, last, newer", [("PyMuPDF", "1.28.2", "2.0"), ("onnxruntime", "1.23.2", "1.24.1")])
+def test_intel_macs_stay_on_versions_with_a_ready_made_package(name, last, newer):
+    """Newer ones have none for macOS x86_64: pip compiled PyMuPDF for 40 minutes and got nowhere."""
+    intel = {"sys_platform": "darwin", "platform_machine": "x86_64"}
+    assert _allowed(name, last, **intel) and not _allowed(name, newer, **intel)
+    for system, machine in (("darwin", "arm64"), ("win32", "AMD64"), ("linux", "x86_64")):
+        assert _allowed(name, newer, sys_platform=system, platform_machine=machine)
+
+
+def test_nothing_is_compiled_during_an_install():
+    with open(os.path.join(REPO, "requirements.txt"), encoding="utf-8") as fh:
+        assert "--prefer-binary" in fh.read().splitlines()
+    with open(os.path.join(REPO, ".github", "workflows", "tests.yml"), encoding="utf-8") as fh:
+        installs = [x for x in fh if "pip install" in x and "-r requirements.txt" in x]
+    assert installs and all("--only-binary=:all:" in x for x in installs)

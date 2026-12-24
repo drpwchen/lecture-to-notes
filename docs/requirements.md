@@ -5,7 +5,9 @@ Long version of the README's Requirements section: GPU and CPU paths, hosted-ASR
 Honest version:
 
 - **Used on Windows 11** with an NVIDIA RTX 3070 Ti (8 GB), and tested there without a
-  card. macOS and Linux are covered by an automated install and practice run only.
+  card. For Windows, macOS (Apple and Intel) and Linux there is also an automated install
+  and practice run; its [latest result](https://github.com/drpwchen/lecture-to-notes/actions/workflows/tests.yml)
+  says which of them pass at the moment. macOS and Linux have had no other testing.
 - **Python 3.12** — not 3.13 or later: `rapidocr-onnxruntime` 1.4.4 declares `<3.13`.
 - **An NVIDIA GPU (8 GB+) is the fast path, not a requirement.** On Windows it also needs
   `pip install -r requirements-nvidia.txt` (CUDA maths library, about 600 MB); without it the

@@ -23,6 +23,9 @@ import re
 import sys
 from pathlib import Path
 
+if hasattr(sys.stdout, "reconfigure"):      # piped on Windows: cp1252/cp950 cannot print Chinese paths
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 CJK = re.compile(r"[一-鿿㐀-䶿]")
 LATIN = re.compile(r"[A-Za-z]")
 

@@ -11,6 +11,10 @@
 #   ollama             Stage D VLM signals (`ollama pull minicpm-v:8b`)
 #   pandoc             only for `export_web.py` PDF/HTML rendering
 
+# Take an older ready-made package over compiling a newer one: a package that drops a
+# system would otherwise build from source there, for hours, and usually fail.
+--prefer-binary
+
 # --- Transcription (Stage 0) ---
 faster-whisper>=1.0
 # PyAV is faster-whisper's audio decoder. av 19's av.open() no longer accepts the
@@ -36,3 +40,9 @@ pyyaml>=6.0            # config.yaml
 rapidfuzz>=3.0         # transcript<->slide grounding, ASR suspect matching
 requests>=2.31         # ollama HTTP API, optional Groq offload
 json-repair>=0.25      # salvages truncated VLM JSON instead of dropping the slide
+
+# --- Macs with an Intel chip ---
+# The last versions published ready-made for them; they add to the ranges above and apply
+# nowhere else. (onnxruntime comes with rapidocr-onnxruntime and faster-whisper.)
+PyMuPDF<=1.28.2; sys_platform == "darwin" and platform_machine == "x86_64"
+onnxruntime<=1.23.2; sys_platform == "darwin" and platform_machine == "x86_64"

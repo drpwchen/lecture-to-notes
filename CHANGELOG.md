@@ -36,6 +36,14 @@ card, and with four openly licensed lectures checked slide by slide against the 
 - A transcript that stops early is reported; a decoder failure is no longer blamed on the
   language; the page is titled after the material folder, not `_lecture`; the line above the
   transcript names the engine that was really used; captured output is UTF-8 on Windows.
+- **Installing on a Mac with an Intel chip no longer tries to compile PyMuPDF.** Version 2
+  has no ready-made package for them, so `pip` built it from source, one version after another; an
+  automated install was still at it after 30 minutes. PyMuPDF and
+  onnxruntime now stop there at the last version that has one, and `requirements.txt` prefers
+  ready-made packages on every system (`--prefer-binary`); macOS 13 and 14 need that for OpenCV.
+- **Scripts no longer stop at a Chinese file name when their output goes to a file or another
+  program on Windows.** 18 scripts, `tools/first_run.py` and `gpu_check.py` among them, still used
+  the Windows code page there.
 
 ### Added
 
@@ -47,7 +55,9 @@ card, and with four openly licensed lectures checked slide by slide against the 
   computer, and the text to paste into Claude Code. `--why` shows the old reasons;
   `--gpu`, `--asr groq|cpu` override.
 - **A practice clip** in `examples/first-run/` (91 s, CC BY) and `tools/first_run.py`, which
-  walks it to a finished page. CI does this on Windows, macOS (Apple and Intel) and Linux.
+  walks it to a finished page. A CI job tries this on Windows, macOS (Apple and Intel) and Linux
+  after every push; its [latest result](https://github.com/drpwchen/lecture-to-notes/actions/workflows/tests.yml)
+  says which of them pass.
 - **Update notice**: one line when GitHub has a newer release. At most one anonymous request
   a day, `LTN_UPDATE_CHECK=0` turns it off.
 - `build_single_talk_web.py --export --no-compress` keeps the video as it is; the plan uses it
@@ -65,7 +75,7 @@ card, and with four openly licensed lectures checked slide by slide against the 
   every page that these notes were checked and their captions corrected, which a first run is not.
 
 中文摘要：沒寫過程式的人照 README 就能從安裝走到成品。修掉會讓第一次執行直接失敗的預設模型、影片截圖慢 7 秒、
-同版型投影片被誤刪、PDF 頁面時間平均分配等問題；新增環境檢查、練習影片、依電腦自動選路線的計畫與更新提示。
+同版型投影片被誤刪、PDF 頁面時間平均分配、Intel Mac 安裝時卡在編譯、Windows 上輸出中文檔名會中斷等問題；新增環境檢查、練習影片、依電腦自動選路線的計畫與更新提示。
 
 ## [0.14.0] — 2026-12-24 — Publish a page: online player, bilingual captions, a gallery of real output
 

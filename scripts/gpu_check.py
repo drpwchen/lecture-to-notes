@@ -59,6 +59,9 @@ import subprocess
 import sys
 import time
 
+if hasattr(sys.stdout, "reconfigure"):      # piped on Windows: cp1252/cp950 cannot print Chinese paths
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 # _log is sibling; import is best-effort so the script still works if invoked
 # in isolation — but say so, or a missing logger looks like a missing --out-dir.
 try:

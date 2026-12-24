@@ -62,7 +62,11 @@ jobs:
         run: |
           if [ -x /opt/local/bin/python3.12 ]; then /opt/local/bin/python3.12 -m venv .venv; else python -m venv .venv; fi
           if [ "$RUNNER_OS" = Windows ]; then echo "PY=.venv/Scripts/python" >> "$GITHUB_ENV"; else echo "PY=.venv/bin/python" >> "$GITHUB_ENV"; fi
-      - run: $PY -m pip install -r requirements.txt -r requirements-optional.txt
+      # Ready-made packages only: one that would have to be compiled fails here at once and by
+      # name ("No matching distribution found for ..."), not after 40 minutes of compiling.
+      - name: install the packages
+        timeout-minutes: 15
+        run: $PY -m pip install --only-binary=:all: -r requirements.txt -r requirements-optional.txt
       - run: $PY scripts/check_setup.py
       - run: $PY tools/first_run.py
       - run: $PY -m pip install "pytest>=8" && $PY -m pytest -q -rs tests/test_first_run.py
