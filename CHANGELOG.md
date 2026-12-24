@@ -81,7 +81,7 @@ card, and with four openly licensed lectures checked slide by slide against the 
   the tool folder and how to copy a folder's full location.
 - **The text to paste no longer says "the recording has no patient information".** For your own lecture it
   is a blank only you can fill in, after checking.
-- The READMEs state the limits of Groq (the key lasts for one window; audio per hour and per day) and that Windows on
+- The READMEs state the limits of Groq (a key typed in lasts for one window, one saved as an environment variable is used by itself; audio per hour and per day) and that Windows on
   ARM does not work yet.
 - `extract_slides.py --interval` defaults to 5 (was 15).
 - The example gallery moves to <https://lecture.drpwchen.com/>. It links to the course page, and says on

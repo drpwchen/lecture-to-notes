@@ -48,11 +48,11 @@ LLM 只在最後一步負責寫，而且只能根據前面產生的證據寫。
 | 要下載多少 | 程式與套件約 1 GB，加上語音模型 0.5 GB（有 NVIDIA 顯示卡的電腦是 3.1 GB）。硬碟留 5 GB。都只下載一次 |
 | 要花多少錢 | 工具免費。寫筆記要用 AI，這裡用 [Claude Code](https://claude.com/claude-code)，需要付費的 Claude 方案（Pro 以上）。這份步驟不能用 Claude 免費帳號或 ChatGPT 訂閱來做 |
 | 一小時的課要等多久 | 有 NVIDIA 顯示卡：幾分鐘到十幾分鐘。沒有（多數筆電、所有 Mac）：約 30 到 90 分鐘；用 Groq 會快很多，但[有額度](#中文課電腦沒有-nvidia-顯示卡)。寫筆記另計 |
-| 什麼會離開電腦 | 錄音和影片留在你的電腦（自己選用 Groq 時除外）。寫筆記時，**逐字稿和投影片會送給 Claude**。所以有病人資料的錄音不要用 |
+| 什麼會離開電腦 | 錄音和影片留在你的電腦（電腦設了 Groq 金鑰時除外，[見這裡](#中文課電腦沒有-nvidia-顯示卡)）。寫筆記時，**逐字稿和投影片會送給 Claude**。所以有病人資料的錄音不要用 |
 
 ### 步驟 1　裝五個程式
 
-用 Mac 的人點開下面 Mac 那一段。
+用 Mac 的人點開下面 Mac 那一段（照各家官方文件寫，只有自動測試，沒有在真人的 Mac 上從頭走過）。
 
 Python、Git、FFmpeg、Pandoc，加上 Claude Code。已經裝過的那一行可以跳過，但 Python 一定要有 3.12 版。
 
@@ -213,9 +213,10 @@ claude
   2. 還在 Claude Code 裡的話，先輸入 `/exit` 離開。
   3. 在 PowerShell 輸入 `$env:GROQ_API_KEY = "你的金鑰"`（Mac：`export GROQ_API_KEY="你的金鑰"`），再於同一個視窗輸入 `claude`。金鑰不要貼進 AI 對話。
   4. 貼步驟 4 那段話時，最後加一句「轉錄用 Groq」。想確認金鑰有沒有生效，跑 `check_setup.py`（[卡住時](#卡住時)最後一列有寫法），會看到「已設定 Groq 金鑰」。
-  - 金鑰只在這個視窗有效，**關掉視窗就要重新輸入**。在別的課程或工具裡存過的金鑰，這個工具讀不到，也要這樣再輸入一次。
+  - 金鑰只在這個視窗有效，**關掉視窗就要重新輸入**。存在別的程式、檔案或密碼保險箱裡的金鑰，這個工具讀不到，也要這樣再輸入一次。
+  - **例外：以前把 `GROQ_API_KEY` 存成電腦的環境變數（例如用過 `setx`，或寫進 Mac 的 `~/.zshrc`），工具每次都讀得到。** 沒有 NVIDIA 顯示卡時，讀得到金鑰就會自動改用 Groq、把錄音上傳。不確定的話，跑 `check_setup.py`：出現「已設定 Groq 金鑰」就是讀得到。
   - 官方列的基本額度是[每小時 30 分鐘錄音、每天 2 小時](https://console.groq.com/docs/rate-limits)（2026-12-25 查），你的帳號以[額度頁](https://console.groq.com/settings/limits)為準。超過時它會先等，等太久會停下，過一陣子再請 Claude 接著做。
-- **錄音要留在電腦裡**：跟 Claude 說「轉錄用 --model medium」。多下載 1.5 GB，慢約三倍，比小模型準，仍要自己核對。
+- **錄音要留在電腦裡**：貼步驟 4 那段話時，最後加一句「轉錄留在這台電腦，不要用 Groq，route_inputs.py 加 --asr cpu，轉錄用 --model medium」。多下載 1.5 GB，慢約三倍，比小模型準，仍要自己核對。
 
 ### 卡住時
 
@@ -225,7 +226,7 @@ claude
 | `claude` 找不到 | 重做步驟 1 裡有 `PATH` 的那幾行（Windows 兩行、Mac 一行），關掉視窗重開，`cd ~/lecture-to-notes` 再輸入 `claude`。還是不行，重跑安裝 Claude Code 那一行 |
 | 找不到 `SKILL.md`、`scripts/…` 或 `.venv` | 視窗不在工具資料夾。輸入 `cd ~/lecture-to-notes` 再試 |
 | `No matching distribution found for rapidocr-onnxruntime` | Python 不是 3.12。刪掉 `.venv` 資料夾，從步驟 2 有 `venv` 的那一行重做，開頭要用 `py -3.12`（Mac 是 `python3.12`） |
-| `No matching distribution found for pyclipper` | 多半是 ARM 版 Windows，目前裝不起來，改走[免安裝的做法](#免安裝用-gemini-notebook-或-gemini) |
+| `Failed building wheel for pyclipper`、`Microsoft Visual C++ 14.0 or greater is required` | 多半是 ARM 版 Windows，目前裝不起來，改走[免安裝的做法](#免安裝用-gemini-notebook-或-gemini) |
 | `video=0/1 clips`、`moved in` | 正常訊息，你的原始影片沒有被動到 |
 | `找不到套件`、`No module named …` | 指令開頭要用 `.venv\Scripts\python`（Mac：`.venv/bin/python`） |
 | 模型下載失敗 | 醫院網路常會擋，改用手機熱點再跑一次，會接著下載 |
@@ -241,7 +242,7 @@ claude
 | 手上有什麼 | 用什麼 | 要注意 |
 |---|---|---|
 | YouTube 公開影片，或講義 PDF | [Gemini Notebook](https://notebook.google.com)（以前叫 NotebookLM）：新增筆記本，貼上網址或上傳檔案，再貼第一段話 | 它讀的是 YouTube 字幕，不看畫面 |
-| 自己的錄音，10 分鐘以內 | [Gemini](https://gemini.google.com)：上傳 MP3，再貼第二段話 | 免費版一次最多 10 分鐘錄音，付費版 3 小時 |
+| 自己的錄音，10 分鐘以內 | [Gemini](https://gemini.google.com)：上傳錄音（我們試的是 MP3），再貼第二段話 | 免費版一次最多 10 分鐘錄音，付費版 3 小時 |
 | 更長的錄音 | Gemini Notebook：新增筆記本，上傳錄音（MP3、M4A、WAV 都可以，一個檔最大 200 MB），再貼第一段話 | 筆記沒有時間點，只能點出處看它聽到的文字 |
 
 iPhone「語音備忘錄」裡的錄音：點那則錄音 → 更多（⋯）→ 分享 →「儲存到檔案」，上傳時再從「檔案」裡選它（照 [Apple 的說明](https://support.apple.com/zh-tw/guide/iphone/iph831c37815/ios)寫，沒有實測）。

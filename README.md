@@ -51,11 +51,12 @@ About 30 minutes, most of it waiting for downloads. Cannot install anything? See
 | Downloads | Programs and packages about 1 GB, plus a speech model: 0.5 GB (3.1 GB with an NVIDIA card). Once only. Keep 5 GB of disk free |
 | Cost | The tool is free. An AI writes the notes; these steps use [Claude Code](https://claude.com/claude-code), which needs a paid Claude plan (Pro or higher). A free Claude account or a ChatGPT subscription will not do for these steps |
 | Time per hour of lecture | With an NVIDIA card: minutes. Without one (most laptops, every Mac): about 30 to 90 minutes. Groq is much faster but [has limits](#mandarin-without-an-nvidia-card). Writing the notes comes on top |
-| What leaves your computer | The recording stays, unless you choose Groq. Writing the notes sends **the transcript and slides to Claude**, so do not use recordings with patient information |
+| What leaves your computer | The recording stays, unless a Groq key is set on the computer ([see here](#mandarin-without-an-nvidia-card)). Writing the notes sends **the transcript and slides to Claude**, so do not use recordings with patient information |
 
 ### Step 1. Install five programs
 
 Python, Git, FFmpeg, Pandoc and Claude Code. Skip a line if you already have that program, but Python must be 3.12.
+The Mac steps follow each program's official instructions and have only been through an automated test, not a person's Mac.
 
 **Windows.** Press Start, type `PowerShell`, open it. Paste one line at a time, press Enter, and wait for it to finish. If it
 asks about terms, type `Y` and press Enter; if a window asks to allow changes, press Yes.
@@ -191,9 +192,10 @@ model is used: fine for English, **many mistakes on Mandarin**. Two ways out:
   2. If Claude Code is open, leave it with `/exit`.
   3. Type `$env:GROQ_API_KEY = "your key"` (Mac: `export GROQ_API_KEY="your key"`), then `claude` in the same window. Never paste the key into the AI chat.
   4. Add "Transcribe with Groq" to the end of the step 4 text. To see whether the key works, run `check_setup.py` (last row of [the table below](#if-you-get-stuck)): it says "a Groq key is set".
-  - The key lasts only for that window: **type it again each time you open a new one**. A key saved on your computer some other way, for example during a course, is not found by this tool.
+  - The key lasts only for that window: **type it again each time you open a new one**. A key kept in another program, a file or a password store is not found by this tool.
+  - **Exception: if you once saved `GROQ_API_KEY` as an environment variable (with `setx`, or in `~/.zshrc` on a Mac), the tool finds it every time.** Without an NVIDIA card, a key it can find means it uses Groq by itself and uploads the audio. Not sure? Run `check_setup.py`: "a Groq key is set" means it is found.
   - The basic limit Groq lists is [30 minutes of audio per hour and 2 hours per day](https://console.groq.com/docs/rate-limits) (checked 2026-12-25); [your limits page](https://console.groq.com/settings/limits) shows yours. Past it the tool waits, and stops if the wait is too long; ask Claude to continue later.
-- **The recording must stay on your computer**: tell Claude "transcribe with --model medium". 1.5 GB more to download, about three times slower, more accurate than the small model; still check it yourself.
+- **The recording must stay on your computer**: add this to the end of the step 4 text: "Transcribe on this computer, do not use Groq: give route_inputs.py --asr cpu and transcribe with --model medium". 1.5 GB more to download, about three times slower, more accurate than the small model; still check it yourself.
 
 ### If you get stuck
 
@@ -203,7 +205,7 @@ model is used: fine for English, **many mistakes on Mandarin**. Two ways out:
 | `claude` not found | Repeat the lines with `PATH` in step 1 (two on Windows, one on a Mac), open a new window, `cd ~/lecture-to-notes`, then `claude`. Still not found: repeat the line that installs Claude Code |
 | `SKILL.md`, `scripts/…` or `.venv` not found | You are not in the tool folder: type `cd ~/lecture-to-notes` |
 | `No matching distribution found for rapidocr-onnxruntime` | Not Python 3.12. Delete the `.venv` folder and redo step 2 from the line with `venv`, starting it with `py -3.12` (Mac: `python3.12`) |
-| `No matching distribution found for pyclipper` | Usually Windows on ARM, which does not work yet: use [the no-install way](#no-install-gemini-notebook-or-gemini) |
+| `Failed building wheel for pyclipper`, `Microsoft Visual C++ 14.0 or greater is required` | Usually Windows on ARM, which does not work yet: use [the no-install way](#no-install-gemini-notebook-or-gemini) |
 | `video=0/1 clips`, `moved in` | Normal messages; your original video was not touched |
 | `No module named …`, `packages not installed` | Start the command with `.venv\Scripts\python` (Mac: `.venv/bin/python`) |
 | It seems stuck | Transcription prints progress about every 20 seconds. Without a card, an hour of lecture takes about an hour |
@@ -219,7 +221,7 @@ We only tried this on a computer with a paid Google account; **phones and free a
 | You have | Use | Note |
 |---|---|---|
 | A public YouTube video or a PDF handout | [Gemini Notebook](https://notebook.google.com) (formerly NotebookLM): new notebook, paste the link or upload the file, then paste text 1 | It reads the YouTube captions, not the picture |
-| Your own recording, up to 10 minutes | [Gemini](https://gemini.google.com): upload the MP3, then paste text 2 | Free accounts: 10 minutes of audio at a time; paid: 3 hours |
+| Your own recording, up to 10 minutes | [Gemini](https://gemini.google.com): upload the recording (we tried an MP3), then paste text 2 | Free accounts: 10 minutes of audio at a time; paid: 3 hours |
 | A longer recording | Gemini Notebook: new notebook, upload it (MP3, M4A or WAV, up to 200 MB per file), then paste text 1 | The notes have no times; a citation shows the words it heard |
 
 A recording in iPhone Voice Memos: tap it → More (⋯) → Share → "Save to Files", then pick it from Files when uploading (from [Apple's guide](https://support.apple.com/guide/iphone/export-a-recording-to-files-iph831c37815/ios); we have not tried this step).
