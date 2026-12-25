@@ -522,7 +522,8 @@ def agent_prompt(plan):
     if not plan["questions"]:
         speech_zh = speech_en = ""
     else:
-        cloud = any(s["network"] == "internet" for s in plan["steps"])
+        # the transcription step only: slide vision may use the internet too, and that is no yes to Groq
+        cloud = any(s["network"] == "internet" for s in plan["steps"] if s["what"].startswith("transcribe "))
         speech_zh = "講者說的是【中文／英文／中英夾雜，選一個】。錄音【有／沒有】病人資料。" + (
             "錄音可以上傳到 Groq 轉錄，route_inputs.py 加 --asr groq。" if cloud else "錄音留在這台電腦轉錄，不要上傳。")
         speech_en = "The speaker uses [English / Mandarin / both]. The recording [has / has no] patient information. " + (

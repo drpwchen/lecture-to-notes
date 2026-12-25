@@ -16,6 +16,9 @@ All notable changes to this project are documented here. This project follows
 
 ### Fixed
 
+- The sentence `route_inputs.py` offers for pasting into an AI agent says the recording may go to Groq
+  only when the transcription step itself uses the internet. Slide reading that uses the internet no
+  longer counts as a yes to uploading the recording.
 - Example site front page: the course block now says 09:30–17:00 and 「AI 褓姆班」, as the
   registration page does.
 

@@ -174,6 +174,10 @@ ROUTE_INPUTS = [
     swap('network={None: "internet", "local": "loopback", "none": "none"}[vlm]',
          'network="none" if vlm == "none" else "loopback"'),
     swap('            gpu=vlm == "local")', '            gpu=vlm != "none")'),
+    # Upstream's default engine needs no ollama, so upstream asks this in local-only mode only.
+    swap("    # Stage D's default engine is the Claude API (no card, no ollama). Only local-only mode\n"
+         "    # runs it on ollama, so only there does a missing ollama switch slide vision off.\n"
+         "    if local_only() and not no_gpu and", "    if not no_gpu and"),
 ]
 
 SKILL_MD = [
