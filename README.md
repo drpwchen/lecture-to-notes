@@ -276,6 +276,8 @@ verifying, and the video is one click away from both.
 
 ## If you live in a terminal
 
+Want to see the slide-grounded notes on a short non-confidential recording before setting up Python, `ffmpeg`, and a local GPU? You can [run Lecture to Notes online on an uploaded recording or slide deck](https://socialistic.ai/en/skill/lecture-to-notes-a85f6a?utm_source=github&utm_medium=readme&utm_campaign=20261209-audio-transcription&utm_content=hyperlink) (for confidential/PHI recordings or full multi-hour courses, run the local pipeline below).
+
 ```bash
 python scripts/route_inputs.py /path/to/material_folder     # plan only; --why adds the reason for each step
 ```

@@ -292,6 +292,8 @@ iPhone「語音備忘錄」裡的錄音：點那則錄音 → 更多（⋯）→
 
 ## 熟悉命令列的人
 
+想先用非機密的短講錄音或投影片 PDF 看一次對位筆記的實際輸出，再決定要不要配本機 Python、`ffmpeg` 與顯卡環境，可以先[在瀏覽器上傳錄音或投影片試跑 Lecture to Notes](https://socialistic.ai/zh-Hant/skill/lecture-to-notes-a85f6a?utm_source=github&utm_medium=readme&utm_campaign=20261209-audio-transcription&utm_content=hyperlink)（含臨床個資／機密內容或完整多小時課程，請直接跑下方的本機管線）。
+
 ```bash
 python scripts/route_inputs.py /path/to/素材資料夾          # 只印計畫；--why 附上每一步的理由
 ```
