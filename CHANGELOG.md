@@ -3,6 +3,13 @@
 All notable changes to this project are documented here. This project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Example site front page: the course block now says 09:30–17:00 and 「AI 褓姆班」, as the
+  registration page does.
+
 ## [0.15.0] — 2026-12-24 — A first run that works on the computer you have
 
 Walked through as someone who has never written code, on a clean install without a graphics

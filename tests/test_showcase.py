@@ -53,6 +53,12 @@ def test_front_page_links_to_the_course():
     assert f'<a class="btn" href="{html.escape(url)}">課程與報名</a>' in _read("site", "index.html")
 
 
+def test_front_page_shows_the_course_as_configured():
+    page = _read("site", "index.html")
+    for key in ("title", "when", "where"):
+        assert html.escape(CONF["course"][key]) in page, key
+
+
 def test_every_page_says_a_first_version_needs_reading():
     assert '<p class="note notice">' in _read("site", "index.html")
     for d in TALKS:
