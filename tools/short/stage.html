@@ -48,7 +48,7 @@ body{font-family:'Microsoft JhengHei','Noto Sans TC','PingFang TC',sans-serif;co
 .row .h{font-size:20px;color:#365fa8;font-weight:700}
 .row .v{font-size:25px;font-weight:700;line-height:1.35}
 .row .v small{display:block;font-size:18px;font-weight:400;color:#3d4856}
-.warn{position:absolute;left:26px;right:26px;text-align:center;font-size:18px;color:#d6e0f5}
+.warn{position:absolute;left:26px;right:26px;text-align:center;font-size:20px;line-height:1.5;color:#fff}
 .url{position:absolute;left:26px;width:380px;border-radius:16px;text-align:center;padding:13px 6px}
 .url .h{font-size:20px;font-weight:700}
 .url .v{font-size:17.5px;font-weight:700;margin-top:4px;white-space:nowrap}
@@ -88,7 +88,7 @@ window.setup=async cfg=>{
   window.CFG=cfg; B=cfg.beats;
   const T=cfg.total;
   // scene boundaries, all taken from the narration
-  S={pile:0, shrink:B[2].s, page:B[2].s+.55, tapScene:B[3].s, searchScene:B[4].s, lib:B[5].s, know:B[6].s, ask:B[8].s, course:B[9].s, join:B[12].s, end:B[13].s, total:T};
+  S={pile:0, shrink:B[2].s, page:B[2].s+.38, tapScene:B[3].s, searchScene:B[4].s, lib:B[5].s, know:B[6].s, ask:B[8].s, course:B[9].s, join:B[12].s, end:B[13].s, total:T};
   for(let i=0;i<7;i++){ const e=document.createElement('i'); $('#bg').append(e); }
   FILES.forEach(([k,n,s,pc],i)=>{ const e=document.createElement('div'); e.className='file';
     e.innerHTML=`<div class="k" style="background:${TONE[k]}">${k}</div><div><div class="n">${n}</div><div class="s"><span class="bar"><u style="width:${pc}%"></u></span><span class="st">${s}${pc?' '+pc+'%':''}</span><span class="ok">✓ 整理成筆記</span></div></div>`;
@@ -105,10 +105,11 @@ window.setup=async cfg=>{
     +`<div class="note hot" style="top:300px"><div class="h">文獻上沒講到的</div><div class="v">講師的經驗：<br>手怎麼擺、哪裡容易誤判</div></div>`
     +`<div class="note q" style="top:172px"><div class="h">問</div><div class="v">${esc(a.q)}</div></div>`
     +`<div class="note a" style="top:336px"><div class="h">筆記裡的答案</div><div class="v">${esc(a.a)}</div><span class="src">出處：影片 ${esc(a.t)}</span></div>`
-    +`<div class="warn" style="top:560px">例子取自示範站的筆記</div>`;
+    +`<div class="warn" style="top:560px">例子取自示範站的筆記<br>怎麼對自己的資料提問，課堂上教</div>`;
   $('#join').innerHTML=`<div class="name" style="position:absolute;top:190px;left:0;right:0;text-align:center">${esc(c.name)}</div><div class="sub" style="position:absolute;top:278px;left:0;right:0;text-align:center">${esc(c.short)}</div>`
-    +`<div class="url go" style="top:352px;height:112px"><div class="h" style="font-size:32px">報名看課程頁</div><div class="v">${esc(c.url)}</div></div>`;
-  $('#end').innerHTML=`<div class="url see" style="top:190px;height:126px"><div class="h">示範站，直接打開就能點</div><div class="v">${esc(cfg.site)}</div></div>`
+    +`<div class="url go" style="top:346px;height:178px"><div class="h" style="font-size:32px">報名看課程頁</div><div class="v" style="font-size:27px;line-height:1.4;margin-top:10px">${esc(c.url).replace('/','<br>/')}</div></div>`
+    +`<div class="path" style="position:absolute;top:560px;left:0;right:0;text-align:center;font-size:23px;font-weight:700;line-height:1.6">全衡學會網站<br>報名簡章 › AI 褓姆班系列</div>`;
+  $('#end').innerHTML=`<div class="url see" style="top:190px;height:126px"><div class="h">示範站，用瀏覽器打開就能點</div><div class="v">${esc(cfg.site)}</div></div>`
     +['點一條筆記，跳到那一秒','中文、英文都搜得到'].map((x,i)=>`<div class="tip" style="position:absolute;top:${350+i*50}px;left:0;right:0;text-align:center;font-size:27px;font-weight:700">${x}</div>`).join('')
     +`<div class="credit" style="top:486px">${cfg.credit}</div>`;
   await document.fonts.ready;
@@ -214,8 +215,8 @@ async function finger(t){
   const v=W.document.querySelector('#player').getBoundingClientRect(), start=at-.75;
   if(t>=start && t<at+.3){
     const k=io(p01(t,start,.55)), press=1-.28*Math.sin(Math.PI*p01(t,at-.12,.24));
-    show(dot,true); dot.style.transform=`translate(${mix(400,target.x,k)-23}px,${mix(700,target.y,k)-23}px) scale(${press})`;
-    dot.style.opacity=1-p01(t,at+.12,.18);
+    show(dot,true); dot.style.transform=`translate(${mix(target.x<200?target.x+190:target.x-150,target.x,k)-23}px,${mix(target.y-26,target.y,k)-23}px) scale(${press})`;
+    dot.style.opacity=p01(t,start,.2)*(1-p01(t,at+.12,.18));
   }
   if(t>=at && t<at+.5){
     const k=out(p01(t,at,.5)), r=20+70*k;
@@ -255,19 +256,19 @@ function know(t){
   const el=$('#know'), on=t>=S.know&&t<S.course+.2; show(el,on); if(!on) return;
   const [doc,exp,q,ans]=el.querySelectorAll('.note'), hint=el.querySelector('.warn');
   const go=(e,at,from,until)=>{ const k=back(p01(t,at,.4)), pulse=Math.max(0,Math.sin((t-at-.6)*2.4))*p01(t,at+.6,.2);
-    e.style.opacity=p01(t,at,.15)*(1-p01(t,until,.2)); e.style.transform=`translateX(${mix(from,0,k)}px) scale(${1+.02*pulse})`; };
+    e.style.opacity=p01(t,at,.15)*(1-p01(t,until,.12)); e.style.transform=`translateX(${mix(from,0,k)}px) scale(${1+.02*pulse})`; };
   const said=B[7].s+.1;                         // "the lecturer's experience" is being said
-  go(doc,S.know+.05,-140,S.ask-.05); go(exp,said,140,S.ask-.05);
-  go(q,S.ask-.08,-140,S.course); go(ans,S.ask+1.0,140,S.course); hint.style.opacity=p01(t,S.ask+.3,.3)*(1-p01(t,S.course,.15));
-  const src=el.querySelector('.src'), k=back(p01(t,S.ask+1.6,.35)); src.style.opacity=p01(t,S.ask+1.6,.1); src.style.transform=`scale(${k})`;
+  go(doc,S.know+.05,-140,S.ask-.14); go(exp,said,140,S.ask-.14);
+  go(q,S.ask-.04,-140,S.course-.08); go(ans,S.ask+.55,140,S.course-.08); hint.style.opacity=p01(t,S.ask+.3,.3)*(1-p01(t,S.course-.08,.12));
+  const src=el.querySelector('.src'), k=back(p01(t,S.ask+.95,.35)); src.style.opacity=p01(t,S.ask+.95,.1); src.style.transform=`scale(${k})`;
 }
 function course(t){
   const el=$('#course'), on=t>=S.course&&t<S.join; show(el,on); if(!on) return;
-  [...el.querySelectorAll('.kick,.name,.sub')].forEach((e,i)=>{ const k=out(p01(t,S.course-.08+i*.08,.35)); e.style.opacity=k; e.style.transform=`translateX(${mix(-60,0,k)}px)`; });
-  const seen=t<B[11].s+.5?2:3;                                // the rows take turns, so the eye has somewhere to go
-  [S.course+.2,S.course+1.1,B[11].s].forEach((at,i)=>{ const k=back(p01(t,at,.4)), turn=(t-S.course-1.9)/.8, mine=turn>=0&&Math.floor(turn)%seen===i;
-    const pulse=mine?Math.sin(Math.PI*(turn%1)):0;
-    rows[i].style.opacity=p01(t,at,.15); rows[i].style.transform=`translateX(${mix(120,0,k)}px) scale(${1+.04*pulse})`; rows[i].style.background=pulse>.15?'#fff1df':'#fff'; });
+  [...el.querySelectorAll('.kick,.name,.sub')].forEach((e,i)=>{ const k=out(p01(t,S.course+.03+i*.07,.3)); e.style.opacity=k; e.style.transform=`translateX(${mix(-60,0,k)}px)`; });
+  // each row lights up once, when it is being said
+  [[S.course+.2,S.course+.9],[S.course+1.1,S.course+2.1],[B[11].s,B[11].s+1.1]].forEach(([at,lit],i)=>{ const k=back(p01(t,at,.4)), pulse=Math.sin(Math.PI*p01(t,lit,1.1));
+    rows[i].style.opacity=p01(t,at,.15); rows[i].style.transform=`translateX(${mix(120,0,k)}px) scale(${1+.045*pulse})`; rows[i].style.background=pulse>.12?'#fff1df':'#fff'; });
+  const said=Math.sin(Math.PI*p01(t,B[10].s+.1,1.4)); el.querySelector('.name').style.scale=1+.05*said; el.querySelector('.name').style.transformOrigin='0 50%';
   el.querySelector('.name').style.color=(t>=B[10].s&&t<B[10].z)?'#ffb35c':'#fff';
   el.querySelector('.warn').style.opacity=p01(t,B[11].s+.9,.3);
 }
@@ -277,12 +278,13 @@ function join(t){
   const u=el.querySelector('.url'), at=S.join+.15, k=back(p01(t,at,.4));
   el.querySelector('.name').style.opacity=el.querySelector('.sub').style.opacity=out(p01(t,S.join-.05,.2));
   u.style.opacity=p01(t,at,.15); u.style.transform=`translateY(${mix(70,0,k)}px) scale(${1+.025*beat(t,at)})`;
+  const w=el.querySelector('.path'), j=out(p01(t,at+.9,.35)); w.style.opacity=j; w.style.transform=`translateY(${mix(24,0,j)}px)`;
 }
 function end(t){
   const el=$('#end'), on=t>=S.end; show(el,on); if(!on) return;
   const u=el.querySelector('.url'), k=back(p01(t,S.end,.4));
   u.style.opacity=p01(t,S.end,.12); u.style.transform=`translateY(${mix(70,0,k)}px) scale(${1+.03*beat(t,S.end)})`;
-  el.querySelectorAll('.tip').forEach((e,i)=>{ const at=S.end+.7+i*.6, j=out(p01(t,at,.35)); e.style.opacity=j; e.style.transform=`translateX(${mix(50,0,j)}px)`; e.style.color=Math.floor((t-S.end)/1.4)%2===i?'#ffb35c':'#fff'; });
+  el.querySelectorAll('.tip').forEach((e,i)=>{ const at=S.end+.7+i*.6, j=out(p01(t,at,.35)); e.style.opacity=j; e.style.transform=`translateX(${mix(50,0,j)}px)`; });
   el.querySelector('.credit').style.opacity=p01(t,S.end+1.8,.35);
 }
 function say(t){
