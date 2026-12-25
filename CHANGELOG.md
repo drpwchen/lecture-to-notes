@@ -7,9 +7,12 @@ All notable changes to this project are documented here. This project follows
 
 ### Added
 
-- `tools/record_short.py` records a vertical 1080×1920 short of the showcase: the real pages
-  driven in a signed-out headless Edge, Traditional Chinese captions above the screen, and the
-  clip's licence on the last card. It needs Playwright, Microsoft Edge and ffmpeg.
+- `tools/render_short.py` renders a vertical 1080×1920 short about the AI course: recordings pile
+  up, become searchable notes on the real showcase page, then the course details from
+  `showcase/showcase.json`. Every frame is drawn for its exact time, so a busy computer or a slow
+  network cannot make it stutter, and it reports repeated frames per scene. It replaces
+  `tools/record_short.py`, which recorded the screen live. It needs Playwright, Microsoft Edge and
+  ffmpeg; the voice and the music are your own files.
 
 ### Fixed
 
