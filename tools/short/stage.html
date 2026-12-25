@@ -88,17 +88,16 @@ window.setup=async cfg=>{
   window.CFG=cfg; B=cfg.beats;
   const T=cfg.total;
   // scene boundaries, all taken from the narration
-  S={pile:0, shrink:B[2].s, page:B[2].s+.38, tapScene:B[3].s, searchScene:B[4].s, lib:B[5].s, know:B[6].s, ask:B[8].s, course:B[9].s, join:B[12].s, end:B[13].s, total:T};
+  S={pile:0, shrink:B[2].s, page:B[2].s+.38, tapScene:B[3].s, searchScene:B[4].s, lib:B[5].s, know:B[6].s, ask:B[8].s, course:B[9].s, join:B[11].s, end:B[12].s, total:T};
   for(let i=0;i<7;i++){ const e=document.createElement('i'); $('#bg').append(e); }
   FILES.forEach(([k,n,s,pc],i)=>{ const e=document.createElement('div'); e.className='file';
     e.innerHTML=`<div class="k" style="background:${TONE[k]}">${k}</div><div><div class="n">${n}</div><div class="s"><span class="bar"><u style="width:${pc}%"></u></span><span class="st">${s}${pc?' '+pc+'%':''}</span><span class="ok">✓ 整理成筆記</span></div></div>`;
     $('#card-layer').append(e); cards.push(e); $('#drift').append(e.cloneNode(true)); });
   $('#foot').textContent=cfg.foot;
   const c=cfg.course;
-  $('#course').innerHTML=`<div class="kick" style="position:absolute;left:28px;top:150px">${esc(c.host)}</div><div class="name" style="position:absolute;left:26px;top:180px">${esc(c.name)}</div><div class="sub" style="position:absolute;left:28px;top:262px">${esc(c.topic)}</div>`
-    +[['時間',esc(c.date)+'<small>'+esc(c.hours)+'</small>'],['地點',esc(c.place)+'<small>'+esc(c.address)+'</small>'],['帶來','自己的筆電和資料<small>不用會寫程式</small>']]
-      .map(([h,v],i)=>`<div class="row" style="top:${322+i*112}px;height:98px"><div class="h">${h}</div><div class="v">${v}</div></div>`).join('')
-    +`<div class="warn" style="top:670px">請不要帶含病人資料的檔案</div>`;
+  $('#course').innerHTML=`<div class="kick" style="position:absolute;left:28px;top:150px">${esc(c.host)}</div><div class="name" style="position:absolute;left:26px;top:180px">${esc(c.name)}</div>`
+    +[['時間',esc(c.date)+'<small>'+esc(c.hours)+'</small>'],['地點',esc(c.place)+'<small>'+esc(c.address)+'</small>'],['講師',esc(c.teacher)],['帶來','自己的筆電和資料<small>不用會寫程式 · 別帶病人資料</small>']]
+      .map(([h,v],i)=>`<div class="row" style="top:${276+i*108}px;height:96px"><div class="h">${h}</div><div class="v">${v}</div></div>`).join('');
   rows=[...document.querySelectorAll('#course .row')];
   const a=cfg.ask;
   $('#know').innerHTML=`<div class="note" style="top:172px"><div class="h">文獻找得到的</div><div class="v">論文、教科書</div></div>`
@@ -264,13 +263,11 @@ function know(t){
 }
 function course(t){
   const el=$('#course'), on=t>=S.course&&t<S.join; show(el,on); if(!on) return;
-  [...el.querySelectorAll('.kick,.name,.sub')].forEach((e,i)=>{ const k=out(p01(t,S.course+.03+i*.07,.3)); e.style.opacity=k; e.style.transform=`translateX(${mix(-60,0,k)}px)`; });
-  // each row lights up once, when it is being said
-  [[S.course+.2,S.course+.9],[S.course+1.1,S.course+2.1],[B[11].s,B[11].s+1.1]].forEach(([at,lit],i)=>{ const k=back(p01(t,at,.4)), pulse=Math.sin(Math.PI*p01(t,lit,1.1));
+  [...el.querySelectorAll('.kick,.name')].forEach((e,i)=>{ const k=out(p01(t,S.course+.03+i*.07,.3)); e.style.opacity=k; e.style.transform=`translateX(${mix(-60,0,k)}px)`; });
+  // all rows are there at once, to be read; they light up from the top as they are said
+  const bring=B[10].s, lit=[[S.course+.25],[S.course+1.3],[S.course+2.4],[bring+.1,bring+1.95]];   // a laptop; no coding
+  rows.forEach((_,i)=>{ const at=S.course+.05+i*.07, k=back(p01(t,at,.4)), pulse=Math.max(...lit[i].map(z=>Math.sin(Math.PI*p01(t,z,1.1))));
     rows[i].style.opacity=p01(t,at,.15); rows[i].style.transform=`translateX(${mix(120,0,k)}px) scale(${1+.045*pulse})`; rows[i].style.background=pulse>.12?'#fff1df':'#fff'; });
-  const said=Math.sin(Math.PI*p01(t,B[10].s+.1,1.4)); el.querySelector('.name').style.scale=1+.05*said; el.querySelector('.name').style.transformOrigin='0 50%';
-  el.querySelector('.name').style.color=(t>=B[10].s&&t<B[10].z)?'#ffb35c':'#fff';
-  el.querySelector('.warn').style.opacity=p01(t,B[11].s+.9,.3);
 }
 const beat=(t,at,shift=0)=>Math.max(0,Math.sin((t-at)*2.6-shift))*p01(t,at+.4,.2);
 function join(t){

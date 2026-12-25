@@ -19,14 +19,14 @@ with open(os.path.join(REPO, "showcase", "showcase.json"), encoding="utf-8") as 
 STAGE = short.STAGE.read_text(encoding="utf-8")
 
 
-def beats(length=3.0, text="點一條筆記，"):
+def beats(length=3.5, text="點一條筆記，"):
     return [{"c": [text], "s": i * length, "a": i * length + .1, "z": (i + 1) * length - .3,
              "e": (i + 1) * length} for i in range(short.BEATS)]
 
 
-def cue_file(tmp_path, rows):
+def cue_file(tmp_path, rows, teacher="Dr. Example"):
     path = tmp_path / "cues.json"
-    path.write_text(json.dumps({"total": rows[-1]["e"], "beats": rows}), encoding="utf-8")
+    path.write_text(json.dumps({"total": rows[-1]["e"], "teacher": teacher, "beats": rows}), encoding="utf-8")
     return path
 
 
@@ -76,16 +76,30 @@ def test_longest_still_counts_frames_in_a_row():
 
 
 def test_course_card_says_what_showcase_json_says():
-    facts, course = short.course_facts(CONF), CONF["course"]
+    facts, course = short.course_facts(CONF, "Dr. Example"), CONF["course"]
     assert facts["name"] in course["title"]
     assert facts["address"] in course["where"] and facts["host"] in course["where"]
     assert facts["hours"] in course["when"]
     assert re.findall(r"\d+", facts["date"]) == re.findall(r"\d+", course["when"])[:3]
     assert course["url"].endswith(facts["url"])
+    assert facts["teacher"] == "Dr. Example"
+
+
+def test_a_film_without_the_teacher_is_refused(tmp_path):
+    with pytest.raises(ValueError, match="teacher"):
+        short.load_cues(cue_file(tmp_path, beats(), teacher=""))
+
+
+def test_course_card_has_time_place_teacher_and_what_to_bring_from_the_start():
+    card = STAGE[STAGE.index("$('#course').innerHTML"):STAGE.index("rows=[...")]
+    assert re.findall(r"\['(..)',", card) == ["時間", "地點", "講師", "帶來"]
+    assert "esc(c.teacher)" in card and "病人資料" in card
+    delay, step = map(float, re.search(r"at=S\.course\+([\d.]+)\+i\*([\d.]+)", STAGE).groups())
+    assert delay + 3 * step < 0.5
 
 
 def test_no_price_or_seat_count_in_the_film():
-    text = STAGE + json.dumps(short.course_facts(CONF), ensure_ascii=False) + short.CREDIT + short.FOOT
+    text = STAGE + json.dumps(short.course_facts(CONF, "Dr. Example"), ensure_ascii=False) + short.CREDIT + short.FOOT
     for word in ("NT$", "早鳥", "名額", "優惠", "剩"):
         assert word not in text
 

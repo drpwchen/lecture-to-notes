@@ -9,9 +9,10 @@ All notable changes to this project are documented here. This project follows
 
 - `tools/render_short.py` renders a vertical 1080×1920 short about the AI course: recordings pile
   up, become searchable notes on the real showcase page, then the course details from
-  `showcase/showcase.json`. Every frame is drawn for its exact time, so a busy computer or a slow
-  network cannot make it stutter, and it reports repeated frames per scene. It needs Playwright,
-  Microsoft Edge and ffmpeg; the voice and the music are your own files.
+  `showcase/showcase.json` (time, place, teacher, what to bring). Every frame is drawn for its
+  exact time, so a busy computer or a slow network cannot make it stutter, and it reports repeated
+  frames per scene. It needs Playwright, Microsoft Edge and ffmpeg; the voice and the music are
+  your own files.
 
 ### Fixed
 

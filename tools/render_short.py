@@ -3,16 +3,16 @@
 Every frame is drawn for its exact time (tools/short/stage.html), so a busy computer or a slow
 network cannot make the result stutter. The notes, search and jumps are the real showcase page,
 built from this repo and driven in a signed-out headless Edge with a local copy of the clip.
-The course facts come from showcase/showcase.json. The voice track, its timing file and the
-music are inputs and are not part of this repo.
+The course facts come from showcase/showcase.json, the teacher's name from the timing file. The
+voice track, its timing file and the music are inputs and are not part of this repo.
 
     python tools/render_short.py --clip clip.mp4 --cues cues.json --voice voice.wav \\
         --music bed.wav --out short.mp4
     python tools/render_short.py --measure short.mp4 --cues cues.json
 
-cues.json: {"total": seconds, "beats": [{"c": [caption lines], "s": shown from, "a": voice
-from, "z": voice to, "e": shown until}, ...fourteen beats]}. Needs Playwright, numpy, Microsoft
-Edge and ffmpeg.
+cues.json: {"total": seconds, "teacher": name as the course page writes it, "beats": [{"c":
+[caption lines], "s": shown from, "a": voice from, "z": voice to, "e": shown until}, ...thirteen
+beats]}. Needs Playwright, numpy, Microsoft Edge and ffmpeg.
 """
 from __future__ import annotations
 
@@ -41,9 +41,9 @@ CLIP_URL = ("https://pmc-oa-opendata.s3.amazonaws.com/PMC8553233.1/"
 WIDTH, HEIGHT, SCALE, FPS = 1080, 1920, 2.5, 30
 MIN_SECONDS, MAX_SECONDS = 30.0, 50.0
 MAX_BYTES = 15 * 1000 * 1000
-MAX_CHARS_PER_SECOND = 6.0
+MAX_CHARS_PER_SECOND = 5.5
 MAX_STILL_SECONDS = 2.0
-BEATS = 14
+BEATS = 13
 ASK_TALK = "shoulder-quick"  # its clip is the one this short shows and credits
 
 FOOT = "開放授權教學影片示範 · 筆記由 AI 整理，要自己核對"
@@ -53,7 +53,7 @@ CREDIT = ("示範影片：A Stepwise Guide to Performing Shoulder<br>Ultrasound,
           "講者與原機構未參與製作，也未背書<br>筆記由 AI 整理，要自己核對 · 開頭的檔案為示意")
 
 
-def course_facts(conf: dict) -> dict:
+def course_facts(conf: dict, teacher: str) -> dict:
     """The course as showcase.json has it, split into the pieces the cards show."""
     c = conf["course"]
     m = re.fullmatch(r"(\d{4}) 年 (\d+) 月 (\d+) 日（(.)）(\d\d:\d\d–\d\d:\d\d)", c["when"])
@@ -63,7 +63,7 @@ def course_facts(conf: dict) -> dict:
     address, host = c["where"].split("，")
     host = host.replace("主辦", "")
     return {"name": c["title"].split("：")[-1], "host": host,
-            "topic": "把上過的課，變成自己的資料庫",
+            "teacher": teacher,
             "date": f"{year}/{month}/{day}（{weekday}）", "hours": hours,
             "place": host, "address": address,
             "short": f"{year}/{month}/{day}（{weekday}）{hours} 台北",
@@ -78,7 +78,9 @@ def load_cues(path: Path) -> dict:
     for one, two in zip(beats, beats[1:]):
         if two["s"] < one["s"] or abs(one["e"] - two["s"]) > 1 / FPS:
             raise ValueError(f"captions overlap or leave a gap at {two['s']:.2f}s")
-    return {"total": float(cues["total"]), "beats": beats}
+    if not cues.get("teacher"):
+        raise ValueError("the timing file does not name the teacher")
+    return {"total": float(cues["total"]), "teacher": cues["teacher"], "beats": beats}
 
 
 def reading_speed(beat: dict) -> float:
@@ -106,8 +108,8 @@ def longest_still(changed: list[bool]) -> int:
     return best
 
 
-# What counts as movement. The drifting stripes behind the drawn cards must not: they would hide a
-# card that stopped. On the real page only the page (or the playing clip) is looked at.
+# What counts as movement. The diagonal lines drifting behind the drawn cards must not: they would
+# hide a card that stopped. On the real page only the page (or the playing clip) is looked at.
 WHOLE, PAGE, CLIP = (0.0, 1.0), (0.24, 0.95), (0.24, 0.54)  # top and bottom, as shares of the height
 LOOK = {"notes": (PAGE, 3), "jump": (CLIP, 3), "search": (PAGE, 3)}
 CARDS = (WHOLE, 24)
@@ -141,8 +143,8 @@ def measure(video: Path, scenes: dict[str, tuple[float, float]]) -> float:
 def scenes_of(cues: dict) -> dict[str, tuple[float, float]]:
     s = [b["s"] for b in cues["beats"]]
     return {"pile": (0, s[2]), "notes": (s[2], s[3]), "jump": (s[3], s[4]), "search": (s[4], s[5]),
-            "library": (s[5], s[6]), "ask": (s[6], s[9]), "course": (s[9], s[12]),
-            "sign-up": (s[12], s[13]), "demo site": (s[13], cues["total"])}
+            "library": (s[5], s[6]), "ask": (s[6], s[9]), "course": (s[9], s[11]),
+            "sign-up": (s[11], s[12]), "demo site": (s[12], cues["total"])}
 
 
 def talk_html() -> str:
@@ -249,7 +251,7 @@ def config_for(cues: dict, port: int) -> dict:
     from playwright.sync_api import sync_playwright
 
     conf = json.loads((REPO / "showcase" / "showcase.json").read_text(encoding="utf-8"))
-    config = {**cues, "course": course_facts(conf), "foot": FOOT, "credit": CREDIT,
+    config = {**cues, "course": course_facts(conf, cues["teacher"]), "foot": FOOT, "credit": CREDIT,
               "ask": next(a for a in conf["asks"] if a["talk"] == ASK_TALK),
               "site": conf["site_url"].split("//")[1].rstrip("/"), "tapPoints": {}}
     with sync_playwright() as p:
