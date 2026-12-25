@@ -5,6 +5,12 @@ All notable changes to this project are documented here. This project follows
 
 ## [Unreleased]
 
+### Added
+
+- `tools/record_short.py` records a vertical 1080×1920 short of the showcase: the real pages
+  driven in a signed-out headless Edge, Traditional Chinese captions above the screen, and the
+  clip's licence on the last card. It needs Playwright, Microsoft Edge and ffmpeg.
+
 ### Fixed
 
 - Example site front page: the course block now says 09:30–17:00 and 「AI 褓姆班」, as the
