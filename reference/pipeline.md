@@ -370,9 +370,9 @@ agent hands to one.
   a slide whose line of print is under 16 px on the image is cut into 2–9 parts and is alone.
   These limits and the two instructions are those of textbook-to-note 1.2.0, measured on book pages;
   the instruction is reworded for slides. ==Tested once on 30 slides==: redo asked for on 45 of 48
-  slides with errors (15/18 real, 30/30 planted), all misses wrong reading order, 4 of 30 sound texts
+  slides with errors (15/18 real, 30/30 planted), all misses text in the wrong place, 4 of 30 sound texts
   called wrong. The cost printed by `look` uses prices measured on book pages; on those slides the real
-  cost was about 1.5 times that.
+  cost was about 1.4 times that.
 - A retyped slide: `ocr.clean_text` and `quick_text` take the new text, the old one stays in
   `ocr.before_check`. Re-running Stage A–B2 overwrites it; run D and E after the check.
 - `slide_check.json` holds the state. While a slide is not compared, or stays in doubt,

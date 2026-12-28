@@ -276,14 +276,15 @@ Your AI agent runs it for you.
 - **How good it is:** tested once, on 30 lecture slides (December 2026; Claude Haiku looks, Claude Sonnet
   retypes). It asked for a redo on **45 of 48 slides with errors (94%)**: 15 of the 18 slides where the
   reading program had really got something wrong, and 30 of 30 where one error (number, negation, direction,
-  missing line, table cell) was planted in correct text. **All three it missed had text in the wrong reading
-  order**, so do not count on it for that. It also asked for a redo on 4 of 30 sound texts.
+  missing line, table cell) was planted in correct text. **All three it missed had every word nearly right but in the wrong
+  place** (columns read across each other, or a word from a neighbouring screen inside a sentence), so do not
+  count on it for that. It also asked for a redo on 4 of 30 sound texts.
 - **After retyping:** failures on a 345-question answer key fell from 35 to 16. 5 of the 16 were on the three
   missed slides; the other 11 were labels inside figures, footers and banners, which retyping leaves out on
   purpose. Two slides stayed "in doubt", which the notes say.
 - **Limits of that test:** a small sample (one slide is about 2 points), one run, and the answer key was made
-  by an AI reading the slides, not by a person. The retyping and looking cost US$0.46 for those 30 slides at
-  API list prices, about 1.5 times what the program estimates.
+  by an AI reading the slides, not by a person. The retyping and looking cost US$0.44 for those 30 slides at
+  API list prices, about 1.4 times what the program estimates.
 
 ## Why this exists
 

@@ -292,8 +292,8 @@ read, open or copy its text or image in Stage F. Then loop:
 4. Report `slide_check.py status "$OUT_DIR"` to the user; settle doubts you compared
    yourself with `settle --pages N --as good|doubt`.
 
-Tested once on 30 slides: 45 of 48 slides with errors caught, every miss a wrong reading
-order; the real cost was about 1.5 times the printed estimate. Say so if the user asks.
+Tested once on 30 slides: 45 of 48 slides with errors caught, every miss text in the
+wrong place (reading order, stray words); the real cost was about 1.4 times the printed estimate. Say so if the user asks.
 
 The user says no, or no model can be reached: `slide_check.py skip "$OUT_DIR" --why
 declined|offline|local-only` and go on as before. ==A no because of patient data is also a

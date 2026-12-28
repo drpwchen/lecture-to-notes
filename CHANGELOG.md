@@ -16,9 +16,10 @@ All notable changes to this project are documented here. This project follows
   (`export_web.py`) say that nobody compared them. `route_inputs.py` lists the step. The batching limits come
   from textbook-to-note 1.2.0 and were measured on book pages.
   **Tested once on 30 lecture slides:** a redo was asked for on 45 of 48 slides with errors (15 of 18 real
-  reading errors, 30 of 30 planted ones); all three misses were wrong reading order. 4 of 30 sound texts were
+  reading errors, 30 of 30 planted ones); all three misses were text in the wrong
+  place (reading order, or a neighbouring screen's word inside a sentence). 4 of 30 sound texts were
   also called wrong. After retyping, failures on a 345-question answer key fell from 35 to 16 (11 of them
-  text that retyping leaves out on purpose). Real cost was about 1.5 times the printed estimate. Small
+  text that retyping leaves out on purpose). Real cost was about 1.4 times the printed estimate. Small
   sample, one run, answer key made by an AI.
 
 - `tools/render_short.py` renders a vertical 1080×1920 short about the AI course: recordings pile

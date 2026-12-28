@@ -535,7 +535,7 @@ def quote(lec: Lecture, pages: list) -> str:
 
     large = sum(map(bool, parts))
     return (f"cost for {n} slides, at the API list prices of December 2026 (prices measured on book pages; "
-            f"on 30 test slides the real cost was about 1.5 times this):\n"
+            f"on 30 test slides the real cost was about 1.4 times this):\n"
             f"  a cheap model (Claude Haiku) looks at every slide: about US${us_look:.2f}\n"
             f"  Claude Sonnet types out wrong slides: about US${us_type * 0.3:.2f} for 3 in 10 slides, "
             f"US${us_type:.2f} if it is every slide\n"
