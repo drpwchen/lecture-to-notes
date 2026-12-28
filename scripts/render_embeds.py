@@ -42,6 +42,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 from _common import die_on_unsafe_path, load_config, parse_tier, safe_basename  # noqa: E402
 from provenance import record as record_provenance, snapshot as provenance_snapshot  # noqa: E402
+from slide_check import mark_note  # noqa: E402
 
 PLACEHOLDER = re.compile(r"\[\[EMBED\s+s(\d+)(?:\s*:\s*([^\]]+?))?\s*\]\]")
 DEFAULT_ATTACH_ROOT = "99Attachment/lecture_{slug}"
@@ -245,7 +246,7 @@ def main():
     else:
         print("  OK: all Tier-1/2 slides referenced at least once")
 
-    rendered = "\n".join(out) + "\n"
+    rendered = "\n".join(mark_note(out, lec)) + "\n"
     if args.dry_run:
         print("[dry-run] not writing"); return
     with open(dst, "w", encoding="utf-8") as f:

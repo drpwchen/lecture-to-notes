@@ -273,11 +273,21 @@ iPhone「語音備忘錄」裡的錄音：點那則錄音 → 更多（⋯）→
 | 音訊；有給 `--initial-prompt`／`--initial-prompt-file` 的話，那段文字也會送 | 你選了 Groq：`route_inputs.py --asr groq`（或它問你時答 y）、`transcribe_video.py --engine groq`、`groq_asr.py` | Groq | 不送，設了金鑰也不送 |
 | 音訊 | `gemini_asr.py`／`asr_gemini_primary.py` | Google | 不送 |
 | 投影片圖片 | Stage D 加了 `--allow-remote-ollama`，而且 `OLLAMA_URL` 指到別台主機，或選了 ollama 代管的 `-cloud` 模型 | 那台主機／ollama | 不送：沒加這個選項就停下；用本機 ollama，或加 `--vlm-engine none` 不跑模型 |
+| 投影片圖片和讀出來的文字 | 逐頁對投影片，你同意之後：agent 交給模型看 | 你的 agent 所用的 LLM | 不送：先在本機查病人資料、印出花費就停下 |
 | 逐字稿、投影片文字、它打開來看的投影片圖 | Stage F 寫筆記 | 你的 agent 所用的 LLM | **會送**，除非那個 LLM 在本機 |
 
-設 `LECTURE_LOCAL_ONLY=1`（或 `config.yaml` 的 `privacy.local_only: true`），前三項會在送出前停下。
+設 `LECTURE_LOCAL_ONLY=1`（或 `config.yaml` 的 `privacy.local_only: true`），前四項會在送出前停下。
 它擋不了 Stage F：那是你的 agent，不是這裡的腳本。任何階段都不會自行從本機退回雲端。
 安裝套件與下載模型會連網，但不會送出你的教材。
+
+## 投影片逐頁對
+
+投影片上的字是程式讀的（OCR，或 PDF 自帶的文字層），可能讀錯。這一步把每張投影片和讀出的字放在一起：便宜模型每張看一眼，只重抄有錯的那幾張。由你的 AI agent 幫你跑。
+
+- **先在你的電腦上查病人資料**（投影片、講義、自己掃描的檔案一律查），只顯示頁碼和種類，不顯示內容。**一定會漏**（手寫、臉、沒有標題的名字、OCR 沒讀到的字），不是保證。
+- **然後問你一次**，附預估花費。你同意之前，沒有任何一張交給模型；同意的只是投影片圖，不包括錄音。
+- 不同意或沒有網路：其他步驟照常跑完，筆記和網頁上會寫沒有人對過原頁。
+- **準不準：投影片沒有另外考過。** 做法和門檻來自 [textbook-to-note](https://github.com/drpwchen/textbook-to-note)，那邊是用書頁考的：有錯的頁 42 頁抓到 38 頁，沒錯的頁 30 頁有 8 頁被判錯。給模型的指示改寫成投影片用的字句。
 
 ## 起心動念
 

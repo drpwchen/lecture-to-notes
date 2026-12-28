@@ -253,11 +253,29 @@ Limits are from Google's pages for
 | Audio, plus the text of `--initial-prompt` / `--initial-prompt-file` if you give one | You chose Groq: `route_inputs.py --asr groq` (or a yes when it asks), `transcribe_video.py --engine groq`, `groq_asr.py` | Groq | off, even with a key set |
 | Audio | `gemini_asr.py` / `asr_gemini_primary.py` | Google | off |
 | Slide images | Stage D with `--allow-remote-ollama`, and `OLLAMA_URL` set to another host or one of ollama's hosted `-cloud` models | that server / ollama | off: without that flag it stops; ollama on this machine, or no model with `--vlm-engine none` |
+| Slide images and the text read from them | The slide check, only after your yes: the agent hands them to a model | the LLM your agent runs on | off: it searches for patient data here, prints the cost and stops |
 | Transcript, slide text, any slide image it opens | Stage F, writing the note | the LLM your agent runs on | **yes**, unless that LLM is local |
 
-`LECTURE_LOCAL_ONLY=1` (or `privacy.local_only: true` in `config.yaml`) makes the first three stop before
+`LECTURE_LOCAL_ONLY=1` (or `privacy.local_only: true` in `config.yaml`) makes the first four stop before
 anything is sent. It cannot stop Stage F, which is your agent, not a script here. No stage falls back from local
 to cloud by itself. Installing packages and downloading models uses the network but sends none of your material.
+
+## Slides compared with their text
+
+The text on a slide is read by a program (OCR, or the PDF's text layer), and it can be wrong. The slide check
+puts every slide next to its text: a cheap model looks at each one, and only the wrong ones are typed out again.
+Your AI agent runs it for you.
+
+- **First, on your computer:** it searches the slide text for patient data (slides, handouts and your own scans
+  alike) and shows page numbers and the kind of thing found, never the text. **It always misses some**
+  (handwriting, faces, names without a label, anything the OCR did not read); it is not a guarantee.
+- **Then it asks you once**, with the estimated cost. Nothing is handed to a model before your yes, and the yes
+  is only for the slide images, not for the recording.
+- Say no, or have no network: everything else runs as before, and the notes and the page say that nobody compared
+  the slides.
+- **How good it is:** not tested on slides. The method and its limits come from
+  [textbook-to-note](https://github.com/drpwchen/textbook-to-note), tested on book pages: 38 of 42 pages with
+  errors were caught, and 8 of 30 sound pages were called wrong. The instruction is reworded for slides.
 
 ## Why this exists
 

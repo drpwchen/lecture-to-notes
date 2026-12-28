@@ -14,6 +14,7 @@ Rationale and post-mortems live in `decisions.md`.
 - [Stage B — quick OCR](#stage-b)
 - [Path B / B-images / B-multi bridges](#path-b)
 - [Stage C — semantic dedup](#stage-c)
+- [Slide check](#slide-check)
 - [Stage B2 — Surya OCR](#stage-b2)
 - [Stage D — VLM signals](#stage-d)
 - [Stage E — transcript grounding](#stage-e)
@@ -352,6 +353,31 @@ merge condition `text_subset OR layout > 0.85` still over-merges synthetic decks
 that are mostly whitespace on one template. Synthetic fixtures are not enough to
 convict real slides; tightening the threshold or switching to AND needs an A/B on
 real course data first.
+
+## Slide check {#slide-check}
+
+`slide_check.py look|retype|settle|status|skip <lecture_dir>`; run after the slide text exists
+(Stage B2, or a Path B bridge) and before Stage D. It never calls a model: it writes folders that the
+agent hands to one.
+
+- Pages: canonical slides of `slides_dedup.json`; the text compared is `ocr.clean_text`, else
+  `ocr.quick_text`.
+- Before anything is written: `patient_check.py` over everything any stage read on the slide
+  (no exception for any kind of file), and the user's `--user-agreed`. The yes is tied to the slide
+  images: new or re-extracted images are asked about again. Local-only mode: `look` and `retype`
+  remove the waiting folders and exit 2.
+- Folders: up to 7 slides to look at (about 5,500 tokens of text), up to 10 to type out (11,000);
+  a slide whose line of print is under 16 px on the image is cut into 2–9 parts and is alone.
+  These limits and the two instructions are those of textbook-to-note 1.2.0, ==measured on book
+  pages, not on slides== (there: 38 of 42 wrong pages caught, 8 of 30 sound pages called wrong; the
+  instruction is reworded for slides here and that wording is untested). The cost printed by `look`
+  uses prices measured on book pages too.
+- A retyped slide: `ocr.clean_text` and `quick_text` take the new text, the old one stays in
+  `ocr.before_check`. Re-running Stage A–B2 overwrites it; run D and E after the check.
+- `slide_check.json` holds the state. While a slide is not compared, or stays in doubt,
+  `render_embeds.py` puts a line under the note's frontmatter and `export_web.py` on the start page.
+- One lecture folder at a time; a multi-talk workshop folder is checked per segment folder that has
+  its own `slides_dedup.json`, and its combined page does not carry the line.
 
 ## Stage B2 — Surya OCR {#stage-b2}
 

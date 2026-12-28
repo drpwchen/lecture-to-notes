@@ -79,6 +79,7 @@ from _common import (UnsafePathError, atomic_write_json, contained_path, die_on_
 # Untrusted-content boundary (0.8.0): note/transcript/OCR text is data, never markup.
 from online_media import SourceError, csp_sources, load_source
 from _html_safety import csp_meta, is_safe_link, is_safe_relative_url, json_for_script, sanitize_fragment
+from slide_check import note_line as slide_note_line  # noqa: E402
 
 # Versioning — manifest schema is ADDITIVE ONLY (never remove/rename a field) so any
 # future viewer reads any past manifest, and any deployed HTML keeps working forever.
@@ -1298,6 +1299,9 @@ def render_home(timeline):
     overview = (f'<button class="btn ghost home-card is-overview" type="button" data-segment-id="{over["segment_id"]}" '
                 f'data-file="{escq(over["media_file"])}" data-t="{over["start_sec"]}">先看{esc(over["title"])}</button>') if over else ""
     notice = f'<p class="home-notice">{esc(CREDIT["notice"])}</p>' if CREDIT.get("notice") else ""
+    unchecked = slide_note_line(COURSE)       # slide text nobody compared with its slide
+    if unchecked:
+        notice += f'<p class="home-notice slide-check">{esc(unchecked[0])}</p>'
     return (f'<section id="home" class="note-panel home-panel"><div class="home-hero{"" if cover else " no-cover"}">'
             + (f'<button class="home-cover" type="button" data-watch tabindex="-1" aria-hidden="true">'
                f'<img src="{cover}" alt=""></button>' if cover else "")

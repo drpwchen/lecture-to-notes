@@ -194,7 +194,10 @@ _UPD_TRANSCRIBE_NEW = (
 
 def t_update_route(text: str) -> str:
     # An explicit transform wins over EDITS in collect(), so the public edits run here.
-    text = public_edits.EDITS["scripts/route_inputs.py"](text)
+    return add_route_hook(public_edits.EDITS["scripts/route_inputs.py"](text))
+
+
+def add_route_hook(text: str) -> str:
     return _sub_once(_UPD_ROUTE, _UPD_ROUTE_NEW, text, "route_inputs __main__ block")
 
 

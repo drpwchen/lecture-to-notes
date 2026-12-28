@@ -350,6 +350,16 @@ def build_plan(buckets, in_dir, out_dir, no_gpu=False, asr=None, vlm=None):
                     "If the user has a deck (PDF or photos), get it before "
                     "synthesising: a transcript-only note loses every figure."))
 
+    if slide_route and not stay_local:
+        # No argv: a model has to look, and nothing is handed to one before the user said yes.
+        c_argv = _py("slide_check.py", "look", out_dir)
+        add("compare the slides with the read text (asks first)",
+            "every slide next to its text, by a cheap model that sees images; only wrong slides are typed out "
+            "again. This command searches for patient data here, prints the cost and stops: ask the user, then "
+            "run it again with --user-agreed and follow what it prints (SKILL.md, Step 8b). The yes covers slide "
+            "images only, not the recording. No, or no network: `slide_check.py skip` and go on.",
+            _cmd(c_argv), reads=[out_dir], writes=[out_dir], network=None)
+        steps[-1]["person_argv"] = c_argv    # printed like the others, but not for a program to run blindly
     if slide_route:
         vlm = "none" if no_gpu or vlm == "none" else "local" if stay_local else None
         v_argv = _py("vlm_signals.py", out_dir, *(["--vlm-engine", vlm] if vlm else []))
@@ -484,6 +494,8 @@ PLAIN = [
     ("extract frames", "從影片裡抓出每一張投影片或畫面", "take the slides or pictures out of the video"),
     ("quick OCR", "讀出畫面上的字", "read the text on them"),
     ("semantic dedup", "同一張投影片只留一張", "keep one picture per slide"),
+    ("compare the slides", "對照每張投影片和讀出的字（先問你；同意了，投影片圖和字會送給 AI）",
+     "compare each slide with its text (asks first; with a yes the slide images and text go to your AI)"),
     ("VLM signals", "記錄每張投影片的類型", "note what kind of slide each one is"),
     ("pick the timeline", "選一個錄音當時間軸", "choose the recording that sets the clock"),
     ("transcript grounding", "把投影片對到講它的那段話", "tie each slide to the words spoken over it"),
@@ -507,12 +519,13 @@ def plain(what):
 
 def short_cmd(step):
     """The step's command as typed from the folder the user is in."""
-    if not step["argv"]:
+    argv = step["argv"] or step.get("person_argv")
+    if not argv:
         return step["cmd"]
-    script = step["argv"][1]
+    script = argv[1]
     if os.path.normcase(os.getcwd()) == os.path.normcase(SKILL_DIR):
         script = os.path.relpath(script)
-    line = " ".join([python_cmd(), _q(script)] + [_q(a) for a in step["argv"][2:]])
+    line = " ".join([python_cmd(), _q(script)] + [_q(a) for a in argv[2:]])
     # forward slashes work in PowerShell and in Git Bash, which AI agents use on Windows
     return line.replace("\\", "/") if os.name == "nt" else line
 

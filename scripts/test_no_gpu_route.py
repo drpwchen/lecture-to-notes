@@ -143,6 +143,11 @@ class EndToEnd(unittest.TestCase):
                                    errors="replace", timeout=240)
                 self.assertEqual(r.returncode, 0,
                                  f"step {s['n']} {s['what']}\n{r.stdout[-1500:]}\n{r.stderr[-1500:]}")
+            elif s["what"].startswith("compare the slides"):
+                argv = [sys.executable, os.path.join(HERE, "slide_check.py"), "skip", out, "--why", "declined"]
+                r = subprocess.run(argv, env=env, capture_output=True, encoding="utf-8",
+                                   errors="replace", timeout=240)
+                self.assertEqual(r.returncode, 0, r.stdout[-1500:] + r.stderr[-1500:])
             elif s["what"].startswith("segment plan"):
                 with open(os.path.join(out, "seg_plan.json"), "w", encoding="utf-8") as f:
                     json.dump([{"seg": 1, "start": "00:00", "end": "00:20", "slug": "all",

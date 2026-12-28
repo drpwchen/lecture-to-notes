@@ -7,6 +7,15 @@ All notable changes to this project are documented here. This project follows
 
 ### Added
 
+- **Slide check: every slide next to the text read from it.** `scripts/slide_check.py` hands folders of
+  slides to a cheap model, then has only the wrong ones typed out again (one more look; still wrong means
+  "in doubt"). It first searches the slides for patient data on this computer (`scripts/patient_check.py`,
+  for every kind of material; page numbers and kinds only, and it always misses some), prints the estimated
+  cost and hands nothing out before `--user-agreed`. That yes is not a yes to uploading the recording, and
+  local-only mode stops it. Until every slide was compared, the note (`render_embeds.py`) and the web page
+  (`export_web.py`) say that nobody compared them. `route_inputs.py` lists the step. The batching limits come
+  from textbook-to-note 1.2.0 and were measured on book pages; **slides have not been tested on their own**.
+
 - `tools/render_short.py` renders a vertical 1080×1920 short about the AI course: recordings pile
   up, become searchable notes on the real showcase page, then the course details from
   `showcase/showcase.json` (time, place, teacher, what to bring). Every frame is drawn for its

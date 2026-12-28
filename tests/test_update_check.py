@@ -191,7 +191,7 @@ def test_sync_transforms_reproduce_the_hooks():
     """The entry-script hooks come from tools/sync_from_skill.py, not hand edits."""
     sys.path.insert(0, os.path.join(REPO, "tools"))
     import sync_from_skill as s
-    for rel, fn in (("scripts/route_inputs.py", s.t_update_route),
+    for rel, fn in (("scripts/route_inputs.py", s.add_route_hook),    # its public edits: test_sync_leak_scan
                     ("scripts/transcribe_video.py", s.t_update_transcribe)):
         with open(os.path.join(REPO, rel), encoding="utf-8", newline="") as f:
             shipped = f.read()

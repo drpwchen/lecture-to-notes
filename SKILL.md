@@ -39,7 +39,8 @@ page is the map; detail lives in `reference/`, one topic per file.
    never skip.
 5. ==The VLM does not do OCR.== Stage D asks only for semantic signals. Text
    comes from Stage B `quick_text`, Stage B2 `clean_text`, or `pdf_text.json`.
-   `ocr.vlm_text` is an always-empty compatibility field.
+   `ocr.vlm_text` is an always-empty compatibility field. The slide check (Step 8b) is a
+   separate, asked-for step: it may replace the text of single wrong slides.
 6. ==Serialize all GPU work.== Whisper and the VLM may not run concurrently on an
    8 GB card, and frame extraction must not run alongside transcription.
 7. ==On an 8 GB card, never exceed `--batch-size 4` with `--beam-size 10`==, and
@@ -67,7 +68,7 @@ page is the map; detail lives in `reference/`, one topic per file.
    the user what is sent, to whom and how big it is, and get a yes. `LECTURE_LOCAL_ONLY=1`
    (or config `privacy.local_only: true`) makes every route that would send audio or
    slide images out — Groq, Gemini, an ollama on another host, ollama's hosted
-   `-cloud` models — exit 2 before uploading anything. Stage D's default engine is
+   `-cloud` models, handing slides to a model in Step 8b — exit 2 before uploading anything. Stage D's default engine is
    ollama on this machine, so slide images stay here unless you change that. ==Stage F
    is different==: the agent writing the note reads the transcript, the slide text and
    any slide image it opens, so all of that goes to whichever LLM runs the agent, and
@@ -263,6 +264,39 @@ writes `slides_ocr.json`. Path B skips it — `pdf_text` is already clean. Witho
 a Surya venv it warns and routes everything to RapidOCR rather than failing.
 → `reference/pipeline.md#stage-b2`
 
+### Step 8b — Compare the slides with their text (asks first)
+
+All routes, when there are slides; before Stage D and E.
+```bash
+python <skill-dir>/scripts/slide_check.py look "$OUT_DIR"
+```
+The first run searches the slide text for patient data on this computer
+(`patient_check.py`: page numbers and the kind of thing found, never the text; it
+always misses some), prints the cost, and stops with exit 3. ==Ask the user, once,
+about all of it, and wait==: any patient data in the talk? pages named by the check —
+leave out or looked at? may the slide images be sent, at this cost? ==Until the yes,
+do not hand any slide image or slide text of this check to a model, and do not open
+`look_yourself.html`.== A yes here is not a yes to uploading the recording.
+
+With the yes, run `look … --user-agreed` (plus `--hold LIST` / `--no-patient-data` as
+the user answered). Then loop:
+1. Give each waiting `_slide_check/look_NN/` folder to a cheap subagent (Haiku) with
+   "do what `<folder>/PROMPT.md` says". One answer file per slide.
+2. Run `look` again, until it prints `checked` or `to redo`.
+3. `to redo`: run `retype`, give each `type_NN/` folder to a careful subagent (Sonnet),
+   run `retype` again, then `look` again (each retyped slide is looked at once more; still
+   wrong = in doubt).
+4. Report `slide_check.py status "$OUT_DIR"` to the user; settle doubts you compared
+   yourself with `settle --pages N --as good|doubt`.
+
+The user says no, or no model can be reached: `slide_check.py skip "$OUT_DIR" --why
+declined|offline|local-only` and go on as before. ==A no because of patient data is also a
+no for Stage F== (HARD RULE 10): stop and ask. Until every slide was compared,
+`render_embeds.py` and `export_web.py` write into the note and the page that nobody
+compared them. Corrected text is in `ocr.clean_text` of `slides_dedup.json` /
+`slides_grounded.json`; `pdf_text.json` keeps the old text, so prefer the former.
+→ `reference/pipeline.md#slide-check`
+
 ### Step 9 — Stage D: VLM signals
 
 ```bash
@@ -449,6 +483,7 @@ rather than less output (`reference/decisions.md#optional-dependency-degradation
     ├── import_transcript.py      external SRT / VTT / JSON -> transcript.json
     ├── provenance.py             provenance.json record + `verify <dir>`
     ├── extract_slides.py  quick_ocr.py  dedup_semantic.py  ocr_surya.py
+    ├── patient_check.py  slide_check.py   local patient search · slides against their text
     ├── vlm_signals.py            (ocr_slides.py = deprecated shim → here)
     ├── render_pdf.py  build_slides_from_pdf.py  build_slides_from_images.py  crop_multiup_pdf.py
     ├── ground_slides.py  flag_asr_suspects.py  make_glossary.py  build_real_words.py
@@ -481,6 +516,7 @@ Per-lecture output directory:
 ├── slides_dedup.json      Stage C    canonical markers (Stage B2 updates in place)
 ├── slides_dedup.pre_b2.json          one-time pre-Stage-B2 snapshot
 ├── slides_ocr.json        Stage B2   Surya result, for inspection
+├── slide_check.json       Step 8b    what was agreed, compared, typed again
 ├── slides_vlm.json        Stage D    VLM signals + vlm_skip + skip_metrics
 ├── slides_grounded.json   Stage E    transcript grounding + retrieval fields
 ├── slides_final.json      Stage F    tier + score + attachment_name + width
