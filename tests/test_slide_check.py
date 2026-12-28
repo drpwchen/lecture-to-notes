@@ -66,7 +66,7 @@ def test_without_a_yes_nothing_is_handed_out(tmp_path):
     d = _lecture(tmp_path, [TEXT, TEXT])
     code, out = _run("slide_check.py", "look", d)
     assert code == 3 and "nothing was handed out" in out and "--user-agreed" in out
-    assert "US$" in out and "measured on book pages" in out and "Not the recording" in out
+    assert "US$" in out and "measured on book pages" in out and "1.5 times" in out and "Not the recording" in out
     assert _handed_out(d) == []
     code, out = _run("slide_check.py", "retype", d)
     assert code == 3 and _handed_out(d) == []

@@ -3,7 +3,7 @@
 All notable changes to this project are documented here. This project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.16.0] — 2026-12-28 — Slide text checked against the slides
 
 ### Added
 
@@ -14,7 +14,12 @@ All notable changes to this project are documented here. This project follows
   cost and hands nothing out before `--user-agreed`. That yes is not a yes to uploading the recording, and
   local-only mode stops it. Until every slide was compared, the note (`render_embeds.py`) and the web page
   (`export_web.py`) say that nobody compared them. `route_inputs.py` lists the step. The batching limits come
-  from textbook-to-note 1.2.0 and were measured on book pages; **slides have not been tested on their own**.
+  from textbook-to-note 1.2.0 and were measured on book pages.
+  **Tested once on 30 lecture slides:** a redo was asked for on 45 of 48 slides with errors (15 of 18 real
+  reading errors, 30 of 30 planted ones); all three misses were wrong reading order. 4 of 30 sound texts were
+  also called wrong. After retyping, failures on a 345-question answer key fell from 35 to 16 (11 of them
+  text that retyping leaves out on purpose). Real cost was about 1.5 times the printed estimate. Small
+  sample, one run, answer key made by an AI.
 
 - `tools/render_short.py` renders a vertical 1080×1920 short about the AI course: recordings pile
   up, become searchable notes on the real showcase page, then the course details from

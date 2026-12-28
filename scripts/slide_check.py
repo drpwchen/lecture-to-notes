@@ -50,7 +50,8 @@ WORK_DIR = "_slide_check"     # <lecture_dir>/_slide_check/ : images and texts, 
 
 # How pages are put into folders and cut into parts, and the two instructions, come from the page
 # check of textbook-to-note 1.2.0 (converter/page_check.py, page_prompts.py). The limits were
-# measured on BOOK PAGES; slides have not been tested on their own. Stay at or below them.
+# measured on BOOK PAGES. With them, 30 slides were tested once (45 of 48 slides with errors caught). Stay at
+# or below them.
 LONG_EDGE = 2576              # px of an image, and at most
 IMAGE_TOKENS = 4784           # patches of 28 px: the most a Claude model takes in
 LOOK_LOAD, LOOK_PAGES = 5500, 7      # per folder to look at: text in about tokens, and slides
@@ -533,8 +534,8 @@ def quote(lec: Lecture, pages: list) -> str:
         return ", ".join(plans)
 
     large = sum(map(bool, parts))
-    return (f"cost for {n} slides, at the API list prices of December 2026 (prices measured on book pages, "
-            f"not on slides):\n"
+    return (f"cost for {n} slides, at the API list prices of December 2026 (prices measured on book pages; "
+            f"on 30 test slides the real cost was about 1.5 times this):\n"
             f"  a cheap model (Claude Haiku) looks at every slide: about US${us_look:.2f}\n"
             f"  Claude Sonnet types out wrong slides: about US${us_type * 0.3:.2f} for 3 in 10 slides, "
             f"US${us_type:.2f} if it is every slide\n"

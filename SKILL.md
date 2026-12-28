@@ -279,7 +279,10 @@ do not hand any slide image or slide text of this check to a model, and do not o
 `look_yourself.html`.== A yes here is not a yes to uploading the recording.
 
 With the yes, run `look … --user-agreed` (plus `--hold LIST` / `--no-patient-data` as
-the user answered). Then loop:
+the user answered). ==Those two answer that one question: give them on that run only==, not
+in the loop below, so that new or re-extracted slides are asked about again. ==A slide held
+because it holds patient data stays under HARD RULE 10 when the note is written==: do not
+read, open or copy its text or image in Stage F. Then loop:
 1. Give each waiting `_slide_check/look_NN/` folder to a cheap subagent (Haiku) with
    "do what `<folder>/PROMPT.md` says". One answer file per slide.
 2. Run `look` again, until it prints `checked` or `to redo`.
@@ -288,6 +291,9 @@ the user answered). Then loop:
    wrong = in doubt).
 4. Report `slide_check.py status "$OUT_DIR"` to the user; settle doubts you compared
    yourself with `settle --pages N --as good|doubt`.
+
+Tested once on 30 slides: 45 of 48 slides with errors caught, every miss a wrong reading
+order; the real cost was about 1.5 times the printed estimate. Say so if the user asks.
 
 The user says no, or no model can be reached: `slide_check.py skip "$OUT_DIR" --why
 declined|offline|local-only` and go on as before. ==A no because of patient data is also a
