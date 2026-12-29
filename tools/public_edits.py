@@ -181,6 +181,10 @@ ROUTE_INPUTS = [
 ]
 
 SKILL_MD = [
+    # Upstream only: its default Stage D engine is hosted, so held slides need another engine there.
+    swap("\n==Stage D's default Claude engine sends slide images too==: after a no, or with pages\n"
+         "held, run Step 9 with `--vlm-engine local` or `none` (with pages held `vlm_signals.py`\n"
+         "refuses the Claude engine by itself; after a `skip` it cannot know why).\n", ""),
     swap("past Stage D is `--vlm-engine none` on a machine with neither an API key nor\n   ollama:",
          "past Stage D is `--vlm-engine none` on a machine without\n   ollama:"),
     cut("6. ==Serialize all GPU work.==", "\n7. ", '''\
