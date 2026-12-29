@@ -188,11 +188,11 @@ SKILL_MD = [
    8 GB card, and frame extraction must not run alongside transcription.'''),
     swap("makes every route that would send audio or\n"
          "   slide images out — Groq, Gemini, Stage D's default Claude engine, an ollama on\n"
-         "   another host — exit 2 before uploading anything. With it on, run Stage D with\n"
-         "   `--vlm-engine local` or `none`.",
+         "   another host, handing slides to a model in Step 8b — exit 2 before uploading\n"
+         "   anything. With it on, run Stage D with `--vlm-engine local` or `none`.",
          "makes every route that would send audio or\n"
          "   slide images out — Groq, Gemini, an ollama on another host, ollama's hosted\n"
-         "   `-cloud` models — exit 2 before uploading anything. Stage D's default engine is\n"
+         "   `-cloud` models, handing slides to a model in Step 8b — exit 2 before uploading anything. Stage D's default engine is\n"
          "   ollama on this machine, so slide images stay here unless you change that. ==Stage F\n"
          "   is different==: the agent writing the note reads the transcript, the slide text and\n"
          "   any slide image it opens, so all of that goes to whichever LLM runs the agent, and\n"

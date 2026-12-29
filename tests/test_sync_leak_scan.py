@@ -65,6 +65,13 @@ def test_current_tree_is_clean():
     assert hits == []
 
 
+def test_slide_check_scripts_are_named_in_the_manifest():
+    """Other shipped scripts import or print these two, so a source tree without them must stop
+    the sync. A glob match alone would just publish nothing for them and report success."""
+    named = {dst for _src, dst, _fn in S.FILES}
+    assert {"scripts/slide_check.py", "scripts/patient_check.py"} <= named
+
+
 def test_edits_abort_when_upstream_changes_shape():
     E = S.public_edits
     with pytest.raises(E.EditError):

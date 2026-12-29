@@ -235,6 +235,10 @@ FILES: list[tuple[str, str, object]] = [
     ("scripts/ocr_slides.py", "scripts/ocr_slides.py", None),
     ("scripts/route_inputs.py", "scripts/route_inputs.py", t_update_route),
     ("scripts/transcribe_video.py", "scripts/transcribe_video.py", t_update_transcribe),
+    # Named, not left to the glob below: route_inputs, render_embeds and export_web call them, so a
+    # skill tree without them must abort the sync instead of passing it.
+    ("scripts/slide_check.py", "scripts/slide_check.py", None),
+    ("scripts/patient_check.py", "scripts/patient_check.py", None),
 ]
 
 GLOBS: list[tuple[str, str, str]] = [

@@ -3,6 +3,13 @@
 All notable changes to this project are documented here. This project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Sync tool: `scripts/slide_check.py` and `scripts/patient_check.py` are named in the manifest, so a source
+  tree that lacks them stops the sync. No change to the published program.
+
 ## [0.16.0] — 2026-12-28 — Slide text checked against the slides
 
 ### Added
