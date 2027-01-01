@@ -58,7 +58,7 @@ Detector: in any LOOP_W consecutive lines, distinct (normalised) texts / LOOP_W 
 sent once more (the manual fix that worked); if the retry loops too, the lines from the loop start on are dropped
 and the gap check re-requests / fills that range. A looping gap retry is cut the same way (-> local fill).
 """
-import argparse, base64, datetime as dt, json, os, re, subprocess, sys, tempfile, time, urllib.error, urllib.request, uuid
+import argparse, base64, datetime as dt, json, os, re, shlex, subprocess, sys, tempfile, time, urllib.error, urllib.request, uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ts_anchor import anchor, parse as parse_local  # noqa: E402
@@ -157,10 +157,11 @@ def call_agy(mp3, prompt, tries=3, min_chars=200):
     d, name = _wsl(os.path.dirname(mp3)), os.path.basename(mp3)
     full = AGY_PREFIX.format(f=name) + prompt + AGY_SUFFIX
     tag = uuid.uuid4().hex[:8]   # unique staging names so parallel runs do not collide
+    qd, eof = shlex.quote(d), f"PROMPT_EOF_{uuid.uuid4().hex}"   # a quote in the path or a line in the prompt must not become shell code
     script = ("#!/bin/bash\n"
-              f"cd '{d}'\n"
-              f"cat > /tmp/agy_asr_{tag}.txt <<'PROMPT_EOF'\n{full}\nPROMPT_EOF\n"
-              f"timeout 900 $HOME/.local/bin/agy -p \"$(cat /tmp/agy_asr_{tag}.txt)\" --add-dir '{d}' --mode plan "
+              f"cd {qd}\n"
+              f"cat > /tmp/agy_asr_{tag}.txt <<'{eof}'\n{full}\n{eof}\n"
+              f"timeout 900 $HOME/.local/bin/agy -p \"$(cat /tmp/agy_asr_{tag}.txt)\" --add-dir {qd} --mode plan "
               f"--model \"{AGY_MODEL}\" 2>&1\n"
               f"rm -f /tmp/agy_asr_{tag}.txt\n")
     # bytes, not text: text mode on Windows would turn \n into \r\n and bash chokes on \r

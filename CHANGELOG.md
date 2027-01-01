@@ -17,6 +17,10 @@ All notable changes to this project are documented here. This project follows
   **The accuracy of the new model has not been measured.** The figures in the README and
   `reference/decisions.md` were measured with Gemini 3.8 Flash. On one 2-minute talk clip it returned a
   transcript; that shows it runs, not how accurate it is. The API route (the default) is unchanged.
+- **`--via agy` with a single quote in the folder path** (for example `Dr. O'Brien's talk`). The path went
+  into a shell script between single quotes, so the quote ended the string: the script broke, and the rest of
+  the path was read as shell commands inside WSL. The path is now escaped, and the block that carries the
+  prompt into the script ends with a word made up for each run, so no line of a prompt can end it early.
 
 ### Changed
 
