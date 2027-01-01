@@ -264,7 +264,7 @@ A–I.
 
 | system | English | zh-en | hands-on | far-field hall /78 |
 |---|---|---|---|---|
-| gemini-3.8-flash (API or Antigravity CLI — equivalent text) | 98 % | 97 % | 98–100 % | 82 % |
+| gemini-3.8-flash (API or Antigravity CLI — equivalent text; the CLI has since dropped this model) | 98 % | 97 % | 98–100 % | 82 % |
 | Qwen3-ASR-1.7B | 83 % | 76 % | 64 % | 51 % |
 | VibeVoice-ASR 8B (4-bit) | 77 % | 76 % | 47 % | 24 % (repetition loops) |
 | breeze25 (default) | 85 % | 70 % | 60 % | 54 % |

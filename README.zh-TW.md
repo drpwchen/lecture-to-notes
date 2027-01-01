@@ -493,9 +493,10 @@ OCR 兩階段（RapidOCR 快篩 → Surya 精讀）、本地 VLM 判讀投影片
   - **轉錄外包給 Gemini**——`scripts/asr_gemini_primary.py` 以 Gemini 為主文字，
     本機 breeze25 只負責時間軸、兼當核對人名數字的第二來源（Gemini 是 LLM，會換人名、
     偶爾和投影片矛盾）。15 段課程片段 Gemini 命中 97–100 % 參考術語，最好的本機模型
-    64–85 %（依類別）；遠場會場錄音 82 % 對 54–60 %。兩條路線由 `gemini_asr.py --via` 決定：
+    64–85 %（依類別）；遠場會場錄音 82 % 對 54–60 %。這些數字是用 Gemini 3.8 Flash 量的。兩條路線由 `gemini_asr.py --via` 決定：
     - `api`（預設）——用 `GEMINI_API_KEY` 打 REST API，費用記在那把 key。
     - `agy`——Antigravity CLI 的 headless 模式（僅限 Windows＋WSL Ubuntu），用登入那個 Google 帳號的額度。
+      `agy` 已不提供 3.8 Flash，這條路線現在用 Gemini Neon (Medium)，準確度沒有量過。
       **先讀 `gemini_asr.py` 裡的服務條款說明。**依 Google AI Developers Forum
       （2026-10-16）轉述的官方 FAQ：consumer 方案（含 Pro）在第三方 coding agent 裡
       跑 headless `agy` 不受支援，即使是以本機子程序呼叫官方 binary 也一樣，可能被停權；

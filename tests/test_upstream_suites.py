@@ -14,6 +14,7 @@ REQUIRED = os.environ.get("LTN_REQUIRE_VIEWER_E2E") == "1"
 
 
 @pytest.mark.parametrize("name, modules", [
+    ("test_agy_model.py", []),           # wsl.exe and the API are fakes
     ("test_groq_resume.py", ["requests"]),
     ("test_no_audio_slides.py", []),
     ("test_no_gpu_route.py", []),        # skips its own end-to-end part without tools

@@ -6,14 +6,18 @@ terms/numbers vs 42 for breeze25 and 51 for a 3-ASR LLM merge, with 0 leftover m
 identical scores. It is an LLM: keep the local transcript as well and treat any number that only Gemini has
 as unconfirmed until a slide or a second source agrees.
 
-Two routes to the same model family (same 5 hall clips: CLI 52/64, API 51/64); the default is env
-LECTURE_GEMINI_VIA, else config.yaml `gemini.via`, else api:
+Two routes (the default is env LECTURE_GEMINI_VIA, else config.yaml `gemini.via`, else api). Measured with
+Gemini 3.8 Flash on both (same 5 hall clips: CLI 52/64, API 51/64); since 2027-01-02 agy no longer offers
+that model and the agy route uses AGY_MODEL = "Gemini Neon (Medium)", whose accuracy has NOT been measured.
+(Same 2-min talk clip, one run each: Neon Medium transcribed it; Helium Medium and Hydrogen Medium returned
+errors instead of reading the audio.) The API route's default stays gemini-3.8-flash.
   --via api — generativelanguage REST API with GEMINI_API_KEY (paid usage is billed to that key).
   --via agy — the Antigravity CLI (`agy`) in headless mode, on the quota of the Google account it is signed
       into. Headless agy only works inside WSL Ubuntu (native Windows agy prints nothing). In plan mode, with
       the chunk's folder added to the workspace, the agent opens the mp3 with its file-reading tool, which
       attaches the audio; no shell permission is needed. agy is flaky (read_file sometimes auto-denied, empty
       runs, tool-call JSON before the text), so each chunk gets up to 3 tries, then falls back to the API.
+      An unknown model name is the exception: one try, one line naming it and how to list the current ones.
       ==Terms of service — read before using --via agy on a consumer plan.== Google's Antigravity FAQ, as
       relayed on the Google AI Developers Forum (2026-10-16), says running headless agy inside third-party
       coding agents is not supported on consumer plans (incl. Pro), even when the official unmodified binary
@@ -21,7 +25,7 @@ LECTURE_GEMINI_VIA, else config.yaml `gemini.via`, else api:
       are described as allowed (no automated account switching, no extracting OAuth credentials). Whether a
       script that an AI coding agent launches counts as "direct" is not settled. Check the current FAQ
       yourself; when in doubt use --via api. The risk is the user's own account.
-==Text quality is equal; raw timestamps are NOT== — the CLI's clock stretches (a 4-min clip ends at 4:40-6:20).
+==Text quality was equal (3.8 Flash); raw timestamps are NOT== — the CLI's clock stretches (a 4-min clip ends at 4:40-6:20).
 So every chunk is re-anchored to the local transcript (ts_anchor.py: character alignment; Gemini's text is
 kept, the local clock wins), on by default when <output-dir>/transcript.txt exists. Measured vs large-v3:
 15 course clips CLI median +12 s / p90 44 s -> 0 s / 11 s; hall 10-min chunks CLI +61 s / p90 140 s ->
@@ -72,7 +76,10 @@ PROMPT_ZH = ("Transcribe this Taiwanese medical lecture recording verbatim. The 
 AGY_PREFIX = ("Open the file {f} in the workspace with your file-reading tool (it attaches the audio to the conversation). "
               "Do not run any shell command and do not write any file. Then: ")
 AGY_SUFFIX = " If no audio reached you, reply exactly CANNOT_HEAR_AUDIO."
-AGY_MODEL = "Gemini 3.8 Flash (Medium)"
+AGY_MODEL = "Gemini Neon (Medium)"   # subscription route; see the docstring before changing
+# what agy 1.6.7 prints (with the available list) for a retired --model name
+BAD_MODEL = re.compile(r"^error: invalid model selection \(--model .*not recognized as a known model", re.M)
+LIST_MODELS = "wsl -d Ubuntu -- bash -lc '~/.local/bin/agy models'"
 TS = re.compile(r"^\s*\[(\d+):(\d+)(?::(\d+))?\]\s?(.*)")
 FIRST_TS = re.compile(r"^\s*\[\d+:\d+", re.M)
 # agy can stream part of a chunk and THEN hit the filter: the partial text arrives with this notice appended
@@ -171,6 +178,9 @@ def call_agy(mp3, prompt, tries=3, min_chars=200):
                     print(f"  agy try {i}: blocked mid-output, keeping the part before the filter notice", flush=True)
                 return BLOCK_TAIL.sub("", txt[m.start():])   # drop agent chatter / tool-call JSON before the transcript
             last = txt
+            if BAD_MODEL.search(txt):   # the same name fails every time: no retry, say what to do
+                raise RuntimeError(f"agy does not know the model {AGY_MODEL!r} (AGY_MODEL in gemini_asr.py); "
+                                   f"list the current ones: {LIST_MODELS}")
             kind = "blocked" if "blocked by Gemini's filters" in txt else "failed"
             print(f"  agy try {i}/{tries} {kind}: {txt[:120]!r}", flush=True)
     finally:

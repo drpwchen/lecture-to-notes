@@ -66,12 +66,15 @@ Honest version:
     and as a second source to check names and numbers against (Gemini is an
     LLM: it swaps names and occasionally contradicts a slide). On 15 course
     clips Gemini hit 97–100 % of reference terms vs 64–85 % for the best local
-    model per category; on far-field hall audio 82 % vs 54–60 %. Two routes, set by
+    model per category; on far-field hall audio 82 % vs 54–60 %. Those figures
+    were measured with Gemini 3.8 Flash. Two routes, set by
     `gemini_asr.py --via`:
     - `api` (default) — REST API with `GEMINI_API_KEY`; usage is billed to
       that key.
     - `agy` — the Antigravity CLI in headless mode (Windows + WSL Ubuntu only),
-      on the quota of the Google account it is signed into. **Read the terms-of-service note in
+      on the quota of the Google account it is signed into. `agy` no longer offers
+      3.8 Flash; this route now uses Gemini Neon (Medium), whose accuracy has not
+      been measured. **Read the terms-of-service note in
       `gemini_asr.py` first.** As relayed on the Google AI Developers Forum
       (2026-10-16), Google's FAQ says headless `agy` inside third-party coding
       agents is not supported on consumer plans (including Pro), even when

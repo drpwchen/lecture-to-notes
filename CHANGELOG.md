@@ -5,6 +5,19 @@ All notable changes to this project are documented here. This project follows
 
 ## [Unreleased]
 
+## [0.16.1] — 2027-01-02 — `--via agy` works again
+
+### Fixed
+
+- **Gemini transcription through the Antigravity CLI (`--via agy`).** The model it asked for, Gemini 3.8
+  Flash (Medium), is no longer offered by `agy`, so every 10-minute chunk failed three times and then went to
+  the paid API (or stopped, without an API key). It now asks for Gemini Neon (Medium). A model name `agy`
+  does not know is tried once, and one line names it and the command that lists the current ones, before the
+  API fallback; every other `agy` error still gets three tries.
+  **The accuracy of the new model has not been measured.** The figures in the README and
+  `reference/decisions.md` were measured with Gemini 3.8 Flash. On one 2-minute talk clip it returned a
+  transcript; that shows it runs, not how accurate it is. The API route (the default) is unchanged.
+
 ### Changed
 
 - Sync tool: `scripts/slide_check.py` and `scripts/patient_check.py` are named in the manifest, so a source

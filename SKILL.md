@@ -189,7 +189,8 @@ python <skill-dir>/scripts/asr_gemini_primary.py "<media>" -o "$OUT_DIR" --lang 
    and numbers against this file. `--anchor-model turbo` (beam 1, ~56×) clocks as well but its words
    are too poor to check against — use it only when speed matters more.
 2. `scripts/gemini_asr.py` sends 10-min chunks to Gemini (`--via api` = REST API key; `--via agy` =
-   the Antigravity CLI in headless mode — ==read the terms-of-service note in its docstring first==)
+   the Antigravity CLI in headless mode, model `AGY_MODEL` = Gemini Neon (Medium); the accuracy figures
+   in `reference/decisions.md` were measured with 3.8 Flash — ==read the terms-of-service note in its docstring first==)
    and re-anchors every line to the local clock (`ts_anchor.py`; a chunk < 50 % anchored is linearly
    rescaled instead). It also catches Gemini's silent failures: a chunk cut short (gap check against
    the local clock) and a repetition loop (resend, then drop the looping lines).
